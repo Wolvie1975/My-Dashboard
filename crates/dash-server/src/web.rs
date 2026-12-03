@@ -12,14 +12,20 @@ use crate::state::AppState;
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
-        .route("/", get(|s: State<Arc<AppState>>| asset(s, Path("index.html".to_string()))))
+        .route(
+            "/",
+            get(|s: State<Arc<AppState>>| asset(s, Path("index.html".to_string()))),
+        )
         .route("/api/snapshot", get(snapshot))
         .route("/api/ws", get(ws))
         .route("/api/leaf/refresh", post(leaf_refresh))
         .route("/api/hooks/tautulli", post(tautulli_hook))
         .route("/healthz", get(|| async { "ok" }))
         .route("/{file}", get(asset))
-        .layer(middleware::from_fn_with_state(state.clone(), tailscale_allowlist))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            tailscale_allowlist,
+        ))
         .with_state(state)
 }
 
@@ -27,10 +33,18 @@ pub fn router(state: Arc<AppState>) -> Router {
 /// your tailnet. When DASH_ALLOWED_USERS is set, only those logins get in.
 /// Requests without the header come straight to 127.0.0.1 from this machine
 /// (the Fedora desktop app, Tautulli's webhook) and are allowed.
-async fn tailscale_allowlist(State(state): State<Arc<AppState>>, req: Request, next: Next) -> Response {
+async fn tailscale_allowlist(
+    State(state): State<Arc<AppState>>,
+    req: Request,
+    next: Next,
+) -> Response {
     let allowed = &state.cfg.allowed_users;
     if !allowed.is_empty() {
-        if let Some(login) = req.headers().get("Tailscale-User-Login").and_then(|v| v.to_str().ok()) {
+        if let Some(login) = req
+            .headers()
+            .get("Tailscale-User-Login")
+            .and_then(|v| v.to_str().ok())
+        {
             if !allowed.iter().any(|a| a == &login.to_lowercase()) {
                 tracing::warn!("refused tailnet user {login}");
                 return (StatusCode::FORBIDDEN, "This dashboard is private.").into_response();

@@ -29,10 +29,18 @@ pub struct Meta {
 
 impl Meta {
     pub fn sample() -> Self {
-        Meta { source: SourceKind::Sample, updated_at: Some(Utc::now()), error: None }
+        Meta {
+            source: SourceKind::Sample,
+            updated_at: Some(Utc::now()),
+            error: None,
+        }
     }
     pub fn live_ok() -> Self {
-        Meta { source: SourceKind::Live, updated_at: Some(Utc::now()), error: None }
+        Meta {
+            source: SourceKind::Live,
+            updated_at: Some(Utc::now()),
+            error: None,
+        }
     }
 }
 

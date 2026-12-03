@@ -26,7 +26,11 @@ impl AppState {
             tz: cfg.tz.name().to_string(),
             host,
             mail: sample::mail(),
-            agenda: dash_core::Agenda { events: Vec::new(), calendars: sample::calendar_infos(), meta: Default::default() },
+            agenda: dash_core::Agenda {
+                events: Vec::new(),
+                calendars: sample::calendar_infos(),
+                meta: Default::default(),
+            },
             leaf: sample::leaf(now),
             plex: Default::default(),
         };

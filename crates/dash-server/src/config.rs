@@ -24,13 +24,18 @@ pub struct Config {
 }
 
 fn var(name: &str) -> Option<String> {
-    std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+    std::env::var(name)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
 }
 
 /// Load `dashboard.env` (if present) into the process environment without
 /// overriding variables that are already set.
 pub fn load_env_file(path: &str) {
-    let Ok(text) = std::fs::read_to_string(path) else { return };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return;
+    };
     for line in text.lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -49,7 +54,9 @@ pub fn load_env_file(path: &str) {
 
 impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
-        let bind = var("DASH_BIND").unwrap_or_else(|| "127.0.0.1:8080".into()).parse()?;
+        let bind = var("DASH_BIND")
+            .unwrap_or_else(|| "127.0.0.1:8080".into())
+            .parse()?;
         let tz_name = var("DASH_TZ")
             .or_else(|| iana_time_zone::get_timezone().ok())
             .unwrap_or_else(|| "UTC".into());
@@ -61,7 +68,12 @@ impl Config {
             bind,
             tz,
             allowed_users: var("DASH_ALLOWED_USERS")
-                .map(|s| s.split(',').map(|u| u.trim().to_lowercase()).filter(|u| !u.is_empty()).collect())
+                .map(|s| {
+                    s.split(',')
+                        .map(|u| u.trim().to_lowercase())
+                        .filter(|u| !u.is_empty())
+                        .collect()
+                })
                 .unwrap_or_default(),
             cal_work_ics: var("CAL_WORK_ICS"),
             cal_google_ics: var("CAL_GOOGLE_ICS"),
@@ -78,6 +90,9 @@ impl Config {
     }
 
     pub fn tautulli(&self) -> Option<(&str, &str)> {
-        Some((self.tautulli_url.as_deref()?, self.tautulli_api_key.as_deref()?))
+        Some((
+            self.tautulli_url.as_deref()?,
+            self.tautulli_api_key.as_deref()?,
+        ))
     }
 }

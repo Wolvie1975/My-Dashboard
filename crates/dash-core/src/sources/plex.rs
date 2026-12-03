@@ -23,12 +23,20 @@ pub async fn fetch_server(client: &reqwest::Client, base: &str, token: &str) -> 
     let root = get_json(client.get(format!("{base}/")).header("X-Plex-Token", token))
         .await
         .context("Plex did not answer")?;
-    let sections = get_json(client.get(format!("{base}/library/sections")).header("X-Plex-Token", token))
-        .await
-        .context("reading Plex libraries")?;
+    let sections = get_json(
+        client
+            .get(format!("{base}/library/sections"))
+            .header("X-Plex-Token", token),
+    )
+    .await
+    .context("reading Plex libraries")?;
 
     let mut libraries = Vec::new();
-    for dir in sections["MediaContainer"]["Directory"].as_array().cloned().unwrap_or_default() {
+    for dir in sections["MediaContainer"]["Directory"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+    {
         let key = as_str(&dir["key"]).unwrap_or_default().to_string();
         let count = get_json(
             client
@@ -39,7 +47,10 @@ pub async fn fetch_server(client: &reqwest::Client, base: &str, token: &str) -> 
         )
         .await
         .ok()
-        .and_then(|v| as_u64(&v["MediaContainer"]["totalSize"]).or_else(|| as_u64(&v["MediaContainer"]["size"])));
+        .and_then(|v| {
+            as_u64(&v["MediaContainer"]["totalSize"])
+                .or_else(|| as_u64(&v["MediaContainer"]["size"]))
+        });
         libraries.push(Library {
             title: as_str(&dir["title"]).unwrap_or("Library").to_string(),
             kind: as_str(&dir["type"]).unwrap_or("").to_string(),
@@ -55,7 +66,13 @@ pub async fn fetch_server(client: &reqwest::Client, base: &str, token: &str) -> 
     })
 }
 
-async fn tautulli(client: &reqwest::Client, base: &str, api_key: &str, cmd: &str, extra: &[(&str, &str)]) -> Result<Value> {
+async fn tautulli(
+    client: &reqwest::Client,
+    base: &str,
+    api_key: &str,
+    cmd: &str,
+    extra: &[(&str, &str)],
+) -> Result<Value> {
     let base = base.trim_end_matches('/');
     let mut query = vec![("apikey", api_key), ("cmd", cmd)];
     query.extend_from_slice(extra);
@@ -69,13 +86,26 @@ async fn tautulli(client: &reqwest::Client, base: &str, api_key: &str, cmd: &str
     Ok(v["response"]["data"].clone())
 }
 
-pub async fn fetch_activity(client: &reqwest::Client, base: &str, api_key: &str) -> Result<Vec<Stream>> {
-    Ok(parse_activity(&tautulli(client, base, api_key, "get_activity", &[]).await?))
+pub async fn fetch_activity(
+    client: &reqwest::Client,
+    base: &str,
+    api_key: &str,
+) -> Result<Vec<Stream>> {
+    Ok(parse_activity(
+        &tautulli(client, base, api_key, "get_activity", &[]).await?,
+    ))
 }
 
-pub async fn fetch_history(client: &reqwest::Client, base: &str, api_key: &str, length: u32) -> Result<Vec<HistoryItem>> {
+pub async fn fetch_history(
+    client: &reqwest::Client,
+    base: &str,
+    api_key: &str,
+    length: u32,
+) -> Result<Vec<HistoryItem>> {
     let len = length.to_string();
-    Ok(parse_history(&tautulli(client, base, api_key, "get_history", &[("length", &len)]).await?))
+    Ok(parse_history(
+        &tautulli(client, base, api_key, "get_history", &[("length", &len)]).await?,
+    ))
 }
 
 /// Turn Tautulli's `get_activity` data into streams.
@@ -101,7 +131,9 @@ pub fn parse_activity(data: &Value) -> Vec<Stream> {
                 ),
                 _ => (
                     as_str(&s["title"]).unwrap_or("").to_string(),
-                    as_u64(&s["year"]).map(|y| y.to_string()).unwrap_or_default(),
+                    as_u64(&s["year"])
+                        .map(|y| y.to_string())
+                        .unwrap_or_default(),
                 ),
             };
             let decision = match as_str(&s["transcode_decision"]).unwrap_or("") {
@@ -112,8 +144,14 @@ pub fn parse_activity(data: &Value) -> Vec<Stream> {
             Stream {
                 title,
                 subtitle: subtitle.trim().to_string(),
-                user: as_str(&s["friendly_name"]).or_else(|| as_str(&s["user"])).unwrap_or("Someone").to_string(),
-                player: as_str(&s["player"]).or_else(|| as_str(&s["product"])).unwrap_or("").to_string(),
+                user: as_str(&s["friendly_name"])
+                    .or_else(|| as_str(&s["user"]))
+                    .unwrap_or("Someone")
+                    .to_string(),
+                player: as_str(&s["player"])
+                    .or_else(|| as_str(&s["product"]))
+                    .unwrap_or("")
+                    .to_string(),
                 progress_pct: as_u64(&s["progress_percent"]).unwrap_or(0).min(100) as u8,
                 decision: decision.to_string(),
                 bandwidth_kbps: as_u64(&s["bandwidth"]).map(|b| b as u32),
@@ -130,11 +168,19 @@ pub fn parse_history(data: &Value) -> Vec<HistoryItem> {
     let rows = data["data"].as_array().cloned().unwrap_or_default();
     rows.iter()
         .filter_map(|r| {
-            let when = as_u64(&r["stopped"]).filter(|t| *t > 0).or_else(|| as_u64(&r["date"]))?;
+            let when = as_u64(&r["stopped"])
+                .filter(|t| *t > 0)
+                .or_else(|| as_u64(&r["date"]))?;
             let watched_at: DateTime<Utc> = Utc.timestamp_opt(when as i64, 0).single()?;
             Some(HistoryItem {
-                title: as_str(&r["full_title"]).or_else(|| as_str(&r["title"])).unwrap_or("").to_string(),
-                user: as_str(&r["friendly_name"]).or_else(|| as_str(&r["user"])).unwrap_or("").to_string(),
+                title: as_str(&r["full_title"])
+                    .or_else(|| as_str(&r["title"]))
+                    .unwrap_or("")
+                    .to_string(),
+                user: as_str(&r["friendly_name"])
+                    .or_else(|| as_str(&r["user"]))
+                    .unwrap_or("")
+                    .to_string(),
                 player: as_str(&r["player"]).unwrap_or("").to_string(),
                 watched_at,
             })

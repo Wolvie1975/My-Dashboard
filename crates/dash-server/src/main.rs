@@ -15,7 +15,9 @@ use tracing_subscriber::EnvFilter;
 async fn main() -> anyhow::Result<()> {
     config::load_env_file("dashboard.env");
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_env("DASH_LOG").unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_env("DASH_LOG").unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .init();
 
     let cfg = config::Config::from_env()?;
@@ -33,12 +35,18 @@ async fn main() -> anyhow::Result<()> {
 
     let listener = tokio::net::TcpListener::bind(bind).await?;
     tracing::info!("dashboard on http://{bind}");
-    axum::serve(listener, web::router(state)).with_graceful_shutdown(shutdown()).await?;
+    axum::serve(listener, web::router(state))
+        .with_graceful_shutdown(shutdown())
+        .await?;
     Ok(())
 }
 
 fn on(b: bool) -> &'static str {
-    if b { "live" } else { "sample" }
+    if b {
+        "live"
+    } else {
+        "sample"
+    }
 }
 
 async fn shutdown() {

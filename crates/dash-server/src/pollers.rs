@@ -20,11 +20,18 @@ pub fn spawn_all(state: Arc<AppState>) {
 }
 
 fn err_meta(prev: &Meta, err: &anyhow::Error) -> Meta {
-    Meta { source: SourceKind::Live, updated_at: prev.updated_at, error: Some(format!("{err:#}")) }
+    Meta {
+        source: SourceKind::Live,
+        updated_at: prev.updated_at,
+        error: Some(format!("{err:#}")),
+    }
 }
 
 async fn calendars(state: Arc<AppState>) {
-    let feeds = [("work", state.cfg.cal_work_ics.clone()), ("google", state.cfg.cal_google_ics.clone())];
+    let feeds = [
+        ("work", state.cfg.cal_work_ics.clone()),
+        ("google", state.cfg.cal_google_ics.clone()),
+    ];
     // Last good events per calendar, kept when a refresh fails.
     let mut last: BTreeMap<&str, Vec<Event>> = BTreeMap::new();
     let mut tick = interval(Duration::from_secs(120));
@@ -43,7 +50,10 @@ async fn calendars(state: Arc<AppState>) {
 
         let mut infos = sample::calendar_infos();
         for (id, url) in &feeds {
-            let info = infos.iter_mut().find(|c| c.id == *id).expect("known calendar");
+            let info = infos
+                .iter_mut()
+                .find(|c| c.id == *id)
+                .expect("known calendar");
             match url {
                 None => {
                     last.insert(id, sample::calendar_events(id, tz, now));
@@ -69,13 +79,17 @@ async fn calendars(state: Arc<AppState>) {
             }
         }
         let mut events: Vec<Event> = last.values().flatten().cloned().collect();
-        events.sort_by(|a, b| a.start.cmp(&b.start));
+        events.sort_by_key(|e| e.start);
         let all_sample = infos.iter().all(|c| c.meta.source == SourceKind::Sample);
         state
             .update(|s| {
                 s.agenda.events = events;
                 s.agenda.calendars = infos;
-                s.agenda.meta = if all_sample { Meta::sample() } else { Meta::live_ok() };
+                s.agenda.meta = if all_sample {
+                    Meta::sample()
+                } else {
+                    Meta::live_ok()
+                };
             })
             .await;
     }
@@ -151,7 +165,9 @@ async fn plex_activity(state: Arc<AppState>) {
                     }
                     Err(e) => {
                         tracing::warn!("tautulli: {e:#}");
-                        state.update(|s| s.plex.activity_meta = err_meta(&s.plex.activity_meta, &e)).await
+                        state
+                            .update(|s| s.plex.activity_meta = err_meta(&s.plex.activity_meta, &e))
+                            .await
                     }
                 }
             }

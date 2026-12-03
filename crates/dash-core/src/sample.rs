@@ -63,8 +63,18 @@ fn ev(cal: &str, title: &str, start: DateTime<Utc>, mins: i64, location: Option<
 
 pub fn calendar_infos() -> Vec<CalendarInfo> {
     vec![
-        CalendarInfo { id: "work".into(), name: "Work".into(), color: "#4C8DFF".into(), meta: Meta::sample() },
-        CalendarInfo { id: "google".into(), name: "Google".into(), color: "#F0A548".into(), meta: Meta::sample() },
+        CalendarInfo {
+            id: "work".into(),
+            name: "Work".into(),
+            color: "#4C8DFF".into(),
+            meta: Meta::sample(),
+        },
+        CalendarInfo {
+            id: "google".into(),
+            name: "Google".into(),
+            color: "#F0A548".into(),
+            meta: Meta::sample(),
+        },
     ]
 }
 
@@ -73,15 +83,51 @@ pub fn calendar_events(calendar_id: &str, tz: Tz, now: DateTime<Utc>) -> Vec<Eve
     let today = now.with_timezone(&tz);
     match calendar_id {
         "work" => vec![
-            ev("work", "Team standup", at(tz, today, 0, 9, 0), 15, Some("Teams")),
-            ev("work", "Sprint review", at(tz, today, 0, 11, 30), 60, Some("Room 4B")),
-            ev("work", "1:1 with manager", at(tz, today, 1, 10, 0), 30, Some("Teams")),
-            ev("work", "Team standup", at(tz, today, 1, 9, 0), 15, Some("Teams")),
+            ev(
+                "work",
+                "Team standup",
+                at(tz, today, 0, 9, 0),
+                15,
+                Some("Teams"),
+            ),
+            ev(
+                "work",
+                "Sprint review",
+                at(tz, today, 0, 11, 30),
+                60,
+                Some("Room 4B"),
+            ),
+            ev(
+                "work",
+                "1:1 with manager",
+                at(tz, today, 1, 10, 0),
+                30,
+                Some("Teams"),
+            ),
+            ev(
+                "work",
+                "Team standup",
+                at(tz, today, 1, 9, 0),
+                15,
+                Some("Teams"),
+            ),
         ],
         "google" => vec![
             ev("google", "Dentist", at(tz, today, 0, 15, 30), 60, None),
-            ev("google", "Plan dashboard v1", at(tz, today, 0, 19, 30), 60, None),
-            ev("google", "Leaf tire rotation", at(tz, today, 1, 8, 0), 60, None),
+            ev(
+                "google",
+                "Plan dashboard v1",
+                at(tz, today, 0, 19, 30),
+                60,
+                None,
+            ),
+            ev(
+                "google",
+                "Leaf tire rotation",
+                at(tz, today, 1, 8, 0),
+                60,
+                None,
+            ),
         ],
         _ => Vec::new(),
     }
@@ -105,8 +151,16 @@ pub fn plex_server() -> PlexServer {
         name: Some("fedora-host".into()),
         version: Some("sample".into()),
         libraries: vec![
-            Library { title: "Movies".into(), kind: "movie".into(), count: Some(842) },
-            Library { title: "TV Shows".into(), kind: "show".into(), count: Some(126) },
+            Library {
+                title: "Movies".into(),
+                kind: "movie".into(),
+                count: Some(842),
+            },
+            Library {
+                title: "TV Shows".into(),
+                kind: "show".into(),
+                count: Some(126),
+            },
         ],
     }
 }

@@ -27,7 +27,11 @@ pub async fn fetch_ics(client: &reqwest::Client, url: &str) -> Result<String> {
     } else {
         url.to_string()
     };
-    let resp = client.get(&url).send().await.context("calendar request failed")?;
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .context("calendar request failed")?;
     let status = resp.status();
     if !status.is_success() {
         return Err(anyhow!("calendar feed returned HTTP {status}"));
@@ -87,11 +91,15 @@ pub fn parse_ics(
 }
 
 fn prop<'a>(ev: &'a IcalEvent, name: &str) -> Option<&'a Property> {
-    ev.properties.iter().find(|p| p.name.eq_ignore_ascii_case(name))
+    ev.properties
+        .iter()
+        .find(|p| p.name.eq_ignore_ascii_case(name))
 }
 
 fn props<'a>(ev: &'a IcalEvent, name: &'a str) -> impl Iterator<Item = &'a Property> + 'a {
-    ev.properties.iter().filter(move |p| p.name.eq_ignore_ascii_case(name))
+    ev.properties
+        .iter()
+        .filter(move |p| p.name.eq_ignore_ascii_case(name))
 }
 
 fn prop_value<'a>(ev: &'a IcalEvent, name: &str) -> Option<&'a str> {
@@ -109,7 +117,11 @@ fn param<'a>(p: &'a Property, name: &str) -> Option<&'a str> {
 
 /// Undo ICS text escaping in SUMMARY and LOCATION.
 fn unescape(s: &str) -> String {
-    s.replace("\\n", " ").replace("\\N", " ").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
+    s.replace("\\n", " ")
+        .replace("\\N", " ")
+        .replace("\\,", ",")
+        .replace("\\;", ";")
+        .replace("\\\\", "\\")
 }
 
 /// Resolve a TZID to a time zone: IANA names first, then the Windows names
@@ -139,7 +151,11 @@ pub fn resolve_tz(tzid: &str, local: Tz) -> Tz {
 /// Parse DTSTART/DTEND-style values. Returns the instant, whether it was a
 /// whole-day date, and the zone the value was written in.
 fn parse_dt(p: &Property, local: Tz) -> Result<(DateTime<Utc>, bool, Tz)> {
-    let v = p.value.as_deref().ok_or_else(|| anyhow!("{} has no value", p.name))?.trim();
+    let v = p
+        .value
+        .as_deref()
+        .ok_or_else(|| anyhow!("{} has no value", p.name))?
+        .trim();
     if v.len() == 8 {
         let d = NaiveDate::parse_from_str(v, "%Y%m%d")?;
         let t = local
@@ -152,9 +168,14 @@ fn parse_dt(p: &Property, local: Tz) -> Result<(DateTime<Utc>, bool, Tz)> {
         let n = NaiveDateTime::parse_from_str(stripped, "%Y%m%dT%H%M%S")?;
         return Ok((Utc.from_utc_datetime(&n), false, chrono_tz::UTC));
     }
-    let tz = param(p, "TZID").map(|id| resolve_tz(id, local)).unwrap_or(local);
+    let tz = param(p, "TZID")
+        .map(|id| resolve_tz(id, local))
+        .unwrap_or(local);
     let n = NaiveDateTime::parse_from_str(v, "%Y%m%dT%H%M%S")?;
-    let t = tz.from_local_datetime(&n).earliest().ok_or_else(|| anyhow!("invalid local time {v}"))?;
+    let t = tz
+        .from_local_datetime(&n)
+        .earliest()
+        .ok_or_else(|| anyhow!("invalid local time {v}"))?;
     Ok((t.with_timezone(&Utc), false, tz))
 }
 
@@ -173,11 +194,15 @@ fn single_event(ev: &IcalEvent, calendar_id: &str, local: Tz) -> Result<Option<E
     let (start, end, all_day, _) = event_bounds(ev, local)?;
     Ok(Some(Event {
         calendar: calendar_id.to_string(),
-        title: prop_value(ev, "SUMMARY").map(unescape).unwrap_or_else(|| "(No title)".into()),
+        title: prop_value(ev, "SUMMARY")
+            .map(unescape)
+            .unwrap_or_else(|| "(No title)".into()),
         start,
         end,
         all_day,
-        location: prop_value(ev, "LOCATION").map(unescape).filter(|s| !s.is_empty()),
+        location: prop_value(ev, "LOCATION")
+            .map(unescape)
+            .filter(|s| !s.is_empty()),
     }))
 }
 
@@ -198,7 +223,11 @@ fn expand_series(
     let dtstart = if tz == chrono_tz::UTC {
         format!("DTSTART:{}Z", local_start.format("%Y%m%dT%H%M%S"))
     } else {
-        format!("DTSTART;TZID={}:{}", tz.name(), local_start.format("%Y%m%dT%H%M%S"))
+        format!(
+            "DTSTART;TZID={}:{}",
+            tz.name(),
+            local_start.format("%Y%m%dT%H%M%S")
+        )
     };
     // Whole-day series often end with a date-only UNTIL; make it a UTC time.
     let rule = fix_date_only_until(rule);
@@ -210,7 +239,11 @@ fn expand_series(
     for p in props(ev, "EXDATE") {
         // An EXDATE line can hold several comma-separated values.
         for v in p.value.as_deref().unwrap_or("").split(',') {
-            let single = Property { name: p.name.clone(), params: p.params.clone(), value: Some(v.to_string()) };
+            let single = Property {
+                name: p.name.clone(),
+                params: p.params.clone(),
+                value: Some(v.to_string()),
+            };
             if let Ok((t, _, _)) = parse_dt(&single, local) {
                 excluded.insert(t);
             }
@@ -222,8 +255,12 @@ fn expand_series(
     let before = to.with_timezone(&rrule::Tz::UTC);
     let occurrences = set.after(after).before(before).all(500);
 
-    let title = prop_value(ev, "SUMMARY").map(unescape).unwrap_or_else(|| "(No title)".into());
-    let location = prop_value(ev, "LOCATION").map(unescape).filter(|s| !s.is_empty());
+    let title = prop_value(ev, "SUMMARY")
+        .map(unescape)
+        .unwrap_or_else(|| "(No title)".into());
+    let location = prop_value(ev, "LOCATION")
+        .map(unescape)
+        .filter(|s| !s.is_empty());
     Ok(occurrences
         .dates
         .into_iter()
@@ -244,7 +281,9 @@ fn expand_series(
 fn fix_date_only_until(rule: &str) -> String {
     rule.split(';')
         .map(|part| match part.split_once('=') {
-            Some((k, v)) if k.eq_ignore_ascii_case("UNTIL") && v.len() == 8 => format!("UNTIL={v}T235959Z"),
+            Some((k, v)) if k.eq_ignore_ascii_case("UNTIL") && v.len() == 8 => {
+                format!("UNTIL={v}T235959Z")
+            }
             _ => part.to_string(),
         })
         .collect::<Vec<_>>()
@@ -297,7 +336,10 @@ END:VCALENDAR\r
 
     fn window() -> (Tz, DateTime<Utc>, DateTime<Utc>) {
         let tz: Tz = "America/Chicago".parse().unwrap();
-        let from = tz.with_ymd_and_hms(2026, 12, 2, 0, 0, 0).unwrap().with_timezone(&Utc);
+        let from = tz
+            .with_ymd_and_hms(2026, 12, 2, 0, 0, 0)
+            .unwrap()
+            .with_timezone(&Utc);
         (tz, from, from + Duration::days(7))
     }
 
@@ -307,7 +349,13 @@ END:VCALENDAR\r
         let evs = parse_ics(FEED, "work", tz, from, to).unwrap();
         let titles: Vec<String> = evs
             .iter()
-            .map(|e| format!("{} {}", e.start.with_timezone(&tz).format("%a %d %H:%M"), e.title))
+            .map(|e| {
+                format!(
+                    "{} {}",
+                    e.start.with_timezone(&tz).format("%a %d %H:%M"),
+                    e.title
+                )
+            })
             .collect();
         assert_eq!(
             titles,
@@ -328,8 +376,14 @@ END:VCALENDAR\r
     #[test]
     fn maps_windows_zone_names() {
         let local: Tz = "UTC".parse().unwrap();
-        assert_eq!(resolve_tz("Pacific Standard Time", local), chrono_tz::America::Los_Angeles);
-        assert_eq!(resolve_tz("America/Denver", local), chrono_tz::America::Denver);
+        assert_eq!(
+            resolve_tz("Pacific Standard Time", local),
+            chrono_tz::America::Los_Angeles
+        );
+        assert_eq!(
+            resolve_tz("America/Denver", local),
+            chrono_tz::America::Denver
+        );
         assert_eq!(resolve_tz("Something Odd", local), local);
     }
 }
