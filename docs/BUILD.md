@@ -127,6 +127,9 @@ The dashboard listens on 127.0.0.1:8080 only. Tailscale is the only way in
 from other devices (`https://<fedora-name>.<tailnet>.ts.net`), and Funnel
 stays off.
 
+Step-by-step guide, including installing Tailscale and moving your settings
+from the PC: `docs/fedora-setup.md`. The short version:
+
 ### Dashboard (systemd user service)
 
 ```bash

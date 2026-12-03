@@ -20,7 +20,7 @@ Set `DASHBOARD_HOST` when building, and the installed app opens the
 dashboard on the Fedora host with no settings file:
 
 ```
-DASHBOARD_HOST=https://<fedora-name>.<tailnet>.ts.net
+DASHBOARD_HOST=https://mynewsfeed-new.tailbf31bc.ts.net
 ```
 
 Without it the app opens `http://127.0.0.1:8080`, which only works on the
@@ -52,7 +52,7 @@ Build:
 
 ```powershell
 cd D:\Projects\My-Dashboard\desktop
-$env:DASHBOARD_HOST="https://<fedora-name>.<tailnet>.ts.net"; cargo tauri build
+$env:DASHBOARD_HOST="https://mynewsfeed-new.tailbf31bc.ts.net"; cargo tauri build
 ```
 
 Install with the `.msi` from `bundle\msi\` (or the `-setup.exe` from
@@ -75,7 +75,7 @@ Build and install:
 ```bash
 cd ~/My-Dashboard/desktop        # wherever the repo is cloned
 git pull
-DASHBOARD_HOST=https://<fedora-name>.<tailnet>.ts.net cargo tauri build --bundles rpm
+DASHBOARD_HOST=https://mynewsfeed-new.tailbf31bc.ts.net cargo tauri build --bundles rpm
 sudo dnf install ./target/release/bundle/rpm/*.rpm
 ```
 
@@ -101,7 +101,7 @@ Build and install:
 
 ```bash
 git clone <your GitHub repo URL> && cd My-Dashboard/desktop    # first time; later: git pull
-DASHBOARD_HOST=https://<fedora-name>.<tailnet>.ts.net cargo tauri build --bundles deb
+DASHBOARD_HOST=https://mynewsfeed-new.tailbf31bc.ts.net cargo tauri build --bundles deb
 sudo apt install ./target/release/bundle/deb/*.deb
 ```
 

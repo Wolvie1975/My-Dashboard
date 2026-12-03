@@ -76,6 +76,10 @@ title bar; `dashboard --version` prints the server's.
 
 ## Deploy on the Fedora host
 
+Follow `docs/fedora-setup.md`: Tailscale, building, moving your settings
+over from the PC, the systemd service, `tailscale serve`, and your phone.
+The short version:
+
 ```bash
 cargo build --release -p dash-server
 # then follow the steps at the top of deploy/dashboard.service
