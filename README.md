@@ -30,6 +30,8 @@ crates/dash-server   the host: JSON API, WebSocket live updates, serves the web 
 web/                 the UI: plain HTML/CSS/JS, no build step
 desktop/             Tauri v2 desktop window (built separately)
 deploy/              systemd user service for the Fedora host
+dotnet/              .NET 10 Blazor Web App (see dotnet/README.md)
+docs/BUILD.md        full build, layout and deploy spec
 ```
 
 ## Run it on Windows (development)
