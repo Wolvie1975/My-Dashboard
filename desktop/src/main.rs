@@ -8,7 +8,7 @@
 //!
 //! The host address comes from, in order: the DASHBOARD_URL environment
 //! variable, `settings.json` in the app's config folder
-//! (`{"host": "https://fedora-name.tailnet.ts.net"}`), the DASHBOARD_HOST
+//! (`{"host": "https://616home.tailbf31bc.ts.net/dashboard/"}`), the DASHBOARD_HOST
 //! set when the app was built, or http://127.0.0.1:8080.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -54,6 +54,12 @@ fn host_url(app: &AppHandle) -> Url {
     let mut url: Url = raw
         .parse()
         .unwrap_or_else(|_| "http://127.0.0.1:8080/".parse().unwrap());
+    // The host may serve the dashboard under a path (…/dashboard/). The page's
+    // links are relative, so the path has to end in "/".
+    if !url.path().ends_with('/') {
+        let path = format!("{}/", url.path());
+        url.set_path(&path);
+    }
     // Tells the web UI it is inside the desktop app, so mail links navigate
     // (and get caught below) instead of opening a browser tab, and which
     // version of the app this is.
