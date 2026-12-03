@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Deliberately empty. The dashboard and webmail pages are remote sites, so they get no access to the app or your files.",
+  "windows": ["main"],
+  "permissions": []
+}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0F14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Dashboard</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar" aria-label="Main">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      <span>Dashboard</span>
+    </div>
+    <div class="nav-links">
+      <a href="#top" class="active">Overview</a>
+      <a href="#mail">Mail <span class="nav-count" id="nav-mail"></span></a>
+      <a href="#agenda">Calendar</a>
+      <a href="#leaf">Leaf</a>
+      <a href="#plex">Plex <span class="nav-count" id="nav-plex"></span></a>
+    </div>
+    <div class="host-card">
+      <div class="host-name"><span class="dot" id="conn-dot"></span><span id="host-name">dashboard host</span></div>
+      <div class="muted small" id="conn-text">Connecting…</div>
+    </div>
+  </nav>
+
+  <main id="top">
+    <header class="top">
+      <div class="clock-wrap">
+        <span class="clock" id="clock" aria-live="off">--:--</span>
+        <div class="clock-side">
+          <span class="ampm" id="ampm"></span>
+          <h1 class="date" id="date"></h1>
+        </div>
+      </div>
+      <div class="muted small top-meta"><span class="phone-only conn-inline"><span class="dot" id="conn-dot-2"></span> </span><span id="synced">Overview</span></div>
+    </header>
+
+    <div class="grid">
+      <section id="mail" class="card area-mail" aria-labelledby="mail-h">
+        <div class="card-head"><h2 id="mail-h">Mail</h2><span class="badge-slot" id="mail-badge"></span></div>
+        <div id="mail-list"></div>
+      </section>
+
+      <section id="agenda" class="card area-agenda" aria-labelledby="agenda-h">
+        <div class="card-head">
+          <h2 id="agenda-h"><span class="desktop-only">Agenda</span><span class="phone-only">Next up</span></h2>
+          <span id="cal-legend" class="legend"></span>
+          <span class="badge-slot" id="agenda-badge"></span>
+        </div>
+        <div id="agenda-list"></div>
+      </section>
+
+      <section id="leaf" class="card area-leaf" aria-labelledby="leaf-h">
+        <div class="card-head">
+          <h2 id="leaf-h">2020 Leaf</h2><span class="badge-slot" id="leaf-badge"></span>
+          <button type="button" class="btn push" id="leaf-refresh">Refresh now</button>
+        </div>
+        <div id="leaf-body"></div>
+      </section>
+
+      <section id="plex" class="card area-playing" aria-labelledby="playing-h">
+        <div class="card-head"><h2 id="playing-h">Plex · Now playing</h2><span id="stream-count"></span><span class="badge-slot" id="playing-badge"></span></div>
+        <div id="streams"></div>
+      </section>
+
+      <section class="card area-server" aria-labelledby="server-h">
+        <div class="card-head"><h2 id="server-h">Plex server</h2><span class="badge-slot" id="server-badge"></span></div>
+        <div id="server-body"></div>
+      </section>
+
+      <section class="card area-history" aria-labelledby="history-h">
+        <div class="card-head"><h2 id="history-h">Recently played</h2></div>
+        <div class="table-scroll"><div id="history"></div></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<nav class="tabbar" aria-label="Sections">
+  <a href="#top" class="active"><span class="tab-bar"></span>Home</a>
+  <a href="#mail"><span class="tab-bar"></span>Mail</a>
+  <a href="#agenda"><span class="tab-bar"></span>Calendar</a>
+  <a href="#leaf"><span class="tab-bar"></span>Leaf</a>
+  <a href="#plex"><span class="tab-bar"></span>Plex</a>
+</nav>
+
+<script src="/app.js"></script>
+</body>
+</html>

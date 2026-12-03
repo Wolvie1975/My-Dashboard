@@ -1,0 +1,17 @@
+[package]
+name = "dash-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Data model, sources and sample data for the personal dashboard"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+ical.workspace = true
+reqwest.workspace = true
+rrule.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
