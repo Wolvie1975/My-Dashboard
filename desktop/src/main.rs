@@ -8,12 +8,15 @@
 //!
 //! The host address comes from, in order: the DASHBOARD_URL environment
 //! variable, `settings.json` in the app's config folder
-//! (`{"host": "https://fedora-name.tailnet.ts.net"}`), or http://127.0.0.1:8080.
+//! (`{"host": "https://fedora-name.tailnet.ts.net"}`), the DASHBOARD_HOST
+//! set when the app was built, or http://127.0.0.1:8080.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::Deserialize;
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindowBuilder,
+};
 
 /// Sites that open in the webmail panel instead of the main window.
 const WEBMAIL_HOSTS: &[(&str, &str)] = &[
@@ -39,17 +42,33 @@ fn host_url(app: &AppHandle) -> Url {
         .and_then(|dir| std::fs::read_to_string(dir.join("settings.json")).ok())
         .and_then(|text| serde_json::from_str::<Settings>(&text).ok())
         .and_then(|s| s.host);
-    let raw = from_env.or(from_file).unwrap_or_else(|| "http://127.0.0.1:8080/".into());
-    let mut url: Url = raw.parse().unwrap_or_else(|_| "http://127.0.0.1:8080/".parse().unwrap());
+    // Built in with `DASHBOARD_HOST=https://... cargo tauri build`, so an
+    // installed app finds the Fedora host without a settings file.
+    let built_in = option_env!("DASHBOARD_HOST")
+        .filter(|h| !h.is_empty())
+        .map(String::from);
+    let raw = from_env
+        .or(from_file)
+        .or(built_in)
+        .unwrap_or_else(|| "http://127.0.0.1:8080/".into());
+    let mut url: Url = raw
+        .parse()
+        .unwrap_or_else(|_| "http://127.0.0.1:8080/".parse().unwrap());
     // Tells the web UI it is inside the desktop app, so mail links navigate
-    // (and get caught below) instead of opening a browser tab.
-    url.query_pairs_mut().append_pair("shell", "desktop");
+    // (and get caught below) instead of opening a browser tab, and which
+    // version of the app this is.
+    url.query_pairs_mut()
+        .append_pair("shell", "desktop")
+        .append_pair("app_version", env!("CARGO_PKG_VERSION"));
     url
 }
 
 fn webmail_title(url: &Url) -> Option<&'static str> {
     let host = url.host_str()?;
-    WEBMAIL_HOSTS.iter().find(|(h, _)| *h == host).map(|(_, title)| *title)
+    WEBMAIL_HOSTS
+        .iter()
+        .find(|(h, _)| *h == host)
+        .map(|(_, title)| *title)
 }
 
 /// Open (or bring forward) the webmail panel, docked to the right of the dashboard.
@@ -69,10 +88,16 @@ fn open_webmail(app: &AppHandle, url: Url, title: &'static str) {
 
     // Dock beside the main window when there is room for it.
     if let Some(main) = app.get_webview_window("main") {
-        if let (Ok(pos), Ok(size), Ok(scale)) = (main.outer_position(), main.outer_size(), main.scale_factor()) {
+        if let (Ok(pos), Ok(size), Ok(scale)) = (
+            main.outer_position(),
+            main.outer_size(),
+            main.scale_factor(),
+        ) {
             let pos: LogicalPosition<f64> = pos.to_logical(scale);
             let size: LogicalSize<f64> = size.to_logical(scale);
-            builder = builder.position(pos.x + size.width, pos.y).inner_size(960.0, size.height.max(600.0));
+            builder = builder
+                .position(pos.x + size.width, pos.y)
+                .inner_size(960.0, size.height.max(600.0));
         }
     }
 
@@ -90,7 +115,7 @@ fn main() {
             let host = host_url(&handle);
             let nav_handle = handle.clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(host))
-                .title("Dashboard")
+                .title(concat!("Dashboard v", env!("CARGO_PKG_VERSION")))
                 .inner_size(1440.0, 960.0)
                 .min_inner_size(400.0, 600.0)
                 .on_navigation(move |url| {

@@ -29,29 +29,107 @@ pub struct Meta {
 
 impl Meta {
     pub fn sample() -> Self {
-        Meta { source: SourceKind::Sample, updated_at: Some(Utc::now()), error: None }
+        Meta {
+            source: SourceKind::Sample,
+            updated_at: Some(Utc::now()),
+            error: None,
+        }
     }
     pub fn live_ok() -> Self {
-        Meta { source: SourceKind::Live, updated_at: Some(Utc::now()), error: None }
+        Meta {
+            source: SourceKind::Live,
+            updated_at: Some(Utc::now()),
+            error: None,
+        }
     }
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct Snapshot {
     pub generated_at: DateTime<Utc>,
+    /// The dashboard server's version, e.g. "1.0.0".
+    pub version: String,
     /// IANA time zone the host runs in, used by clients to label times.
     pub tz: String,
     pub host: String,
     pub mail: Mail,
     pub agenda: Agenda,
-    pub leaf: Leaf,
+    pub charge: crate::charge::Charge,
     pub plex: Plex,
+    pub weather: Weather,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Weather {
+    pub place: Option<Place>,
+    pub current: Option<CurrentWeather>,
+    /// The next 8 hours, starting with the current one.
+    pub hourly: Vec<HourWeather>,
+    /// Today and the next 4 days.
+    pub daily: Vec<DayWeather>,
+    /// Active NWS alerts, most severe first.
+    pub alerts: Vec<WeatherAlert>,
+    pub meta: Meta,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Place {
+    /// "Overland Park, KS"
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct CurrentWeather {
+    pub temp_f: f64,
+    pub feels_like_f: f64,
+    /// WMO weather code.
+    pub code: u8,
+    pub summary: String,
+    /// Which icon to draw: clear-day, partly-night, rain, snow, ...
+    pub icon: String,
+    pub is_day: bool,
+    pub wind_mph: Option<f64>,
+    pub humidity_pct: Option<u8>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct HourWeather {
+    pub at: DateTime<Utc>,
+    pub temp_f: f64,
+    pub code: u8,
+    pub summary: String,
+    pub icon: String,
+    pub is_day: bool,
+    /// Chance of rain or snow, 0–100.
+    pub precip_pct: Option<u8>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct DayWeather {
+    pub date: chrono::NaiveDate,
+    pub high_f: f64,
+    pub low_f: f64,
+    pub code: u8,
+    pub summary: String,
+    pub icon: String,
+    pub precip_pct: Option<u8>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct WeatherAlert {
+    /// "Winter Storm Warning"
+    pub event: String,
+    pub headline: String,
+    /// Extreme, Severe, Moderate, Minor or Unknown.
+    pub severity: String,
+    pub ends: Option<DateTime<Utc>>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct Mail {
     pub accounts: Vec<MailAccount>,
-    pub meta: Meta,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -59,8 +137,6 @@ pub struct MailAccount {
     pub id: String,
     pub name: String,
     pub detail: String,
-    /// `None` when this account has no unread count (Proton on a free plan).
-    pub unread: Option<u32>,
     pub color: String,
     /// Webmail address, opened in a docked panel on desktop.
     pub web_url: String,
@@ -92,18 +168,6 @@ pub struct Event {
     pub end: DateTime<Utc>,
     pub all_day: bool,
     pub location: Option<String>,
-}
-
-#[derive(Serialize, Clone, Debug, Default)]
-pub struct Leaf {
-    pub percent: Option<u8>,
-    pub range_mi: Option<u16>,
-    pub plugged_in: bool,
-    pub charging: bool,
-    pub full_at: Option<DateTime<Utc>>,
-    /// When the car itself reported this reading (can be older than `meta.updated_at`).
-    pub reading_at: Option<DateTime<Utc>>,
-    pub meta: Meta,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]

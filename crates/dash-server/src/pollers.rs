@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use chrono::{Duration as ChronoDuration, NaiveTime, TimeZone, Utc};
 use dash_core::{sample, sources, Event, Meta, SourceKind};
-use tokio::time::{interval, timeout, MissedTickBehavior};
+use tokio::time::{interval, MissedTickBehavior};
 
 use crate::state::AppState;
 
@@ -16,15 +16,88 @@ pub fn spawn_all(state: Arc<AppState>) {
     tokio::spawn(calendars(state.clone()));
     tokio::spawn(plex_server(state.clone()));
     tokio::spawn(plex_activity(state.clone()));
-    tokio::spawn(leaf(state));
+    tokio::spawn(weather(state.clone()));
+    tokio::spawn(crate::charge::clear_when_done(state));
+}
+
+/// Forecast and alerts every 5 minutes. The ZIP code is looked up once (and
+/// again after a failed lookup). If the alerts fail but the forecast works,
+/// the forecast updates and the last alerts stay, with a warning.
+async fn weather(state: Arc<AppState>) {
+    let mut tick = interval(Duration::from_secs(300));
+    tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let Some(zip) = state.cfg.weather_zip.clone() else {
+        loop {
+            tick.tick().await;
+            let w = sample::weather(state.cfg.tz, Utc::now());
+            state.update(|s| s.weather = w).await;
+        }
+    };
+    let mut place = None;
+    loop {
+        tick.tick().await;
+        if place.is_none() {
+            match sources::weather::geocode_zip(&state.http, &zip).await {
+                Ok(p) => {
+                    tracing::info!("weather: ZIP {zip} is {}", p.name);
+                    place = Some(p);
+                }
+                Err(e) => {
+                    tracing::warn!("weather: {e:#}");
+                    state
+                        .update(|s| s.weather.meta = err_meta(&s.weather.meta, &e))
+                        .await;
+                    continue;
+                }
+            }
+        }
+        let Some(p) = place.as_ref() else { continue };
+        let forecast = sources::weather::fetch_forecast(&state.http, p).await;
+        let alerts = sources::weather::fetch_alerts(&state.http, p).await;
+        if let Err(e) = &forecast {
+            tracing::warn!("weather: {e:#}");
+        }
+        if let Err(e) = &alerts {
+            tracing::warn!("weather alerts: {e:#}");
+        }
+        state
+            .update(|s| {
+                let w = &mut s.weather;
+                w.place = Some(p.clone());
+                match forecast {
+                    Ok((current, hourly, daily)) => {
+                        w.current = Some(current);
+                        w.hourly = hourly;
+                        w.daily = daily;
+                        w.meta = Meta::live_ok();
+                    }
+                    Err(e) => w.meta = err_meta(&w.meta, &e),
+                }
+                match alerts {
+                    Ok(a) => w.alerts = a,
+                    Err(e) if w.meta.error.is_none() => {
+                        w.meta.error = Some(format!("alerts unavailable: {e:#}"))
+                    }
+                    Err(_) => {}
+                }
+            })
+            .await;
+    }
 }
 
 fn err_meta(prev: &Meta, err: &anyhow::Error) -> Meta {
-    Meta { source: SourceKind::Live, updated_at: prev.updated_at, error: Some(format!("{err:#}")) }
+    Meta {
+        source: SourceKind::Live,
+        updated_at: prev.updated_at,
+        error: Some(format!("{err:#}")),
+    }
 }
 
 async fn calendars(state: Arc<AppState>) {
-    let feeds = [("work", state.cfg.cal_work_ics.clone()), ("google", state.cfg.cal_google_ics.clone())];
+    let feeds = [
+        ("work", state.cfg.cal_work_ics.clone()),
+        ("google", state.cfg.cal_google_ics.clone()),
+    ];
     // Last good events per calendar, kept when a refresh fails.
     let mut last: BTreeMap<&str, Vec<Event>> = BTreeMap::new();
     let mut tick = interval(Duration::from_secs(120));
@@ -43,7 +116,10 @@ async fn calendars(state: Arc<AppState>) {
 
         let mut infos = sample::calendar_infos();
         for (id, url) in &feeds {
-            let info = infos.iter_mut().find(|c| c.id == *id).expect("known calendar");
+            let info = infos
+                .iter_mut()
+                .find(|c| c.id == *id)
+                .expect("known calendar");
             match url {
                 None => {
                     last.insert(id, sample::calendar_events(id, tz, now));
@@ -69,13 +145,17 @@ async fn calendars(state: Arc<AppState>) {
             }
         }
         let mut events: Vec<Event> = last.values().flatten().cloned().collect();
-        events.sort_by(|a, b| a.start.cmp(&b.start));
+        events.sort_by_key(|e| e.start);
         let all_sample = infos.iter().all(|c| c.meta.source == SourceKind::Sample);
         state
             .update(|s| {
                 s.agenda.events = events;
                 s.agenda.calendars = infos;
-                s.agenda.meta = if all_sample { Meta::sample() } else { Meta::live_ok() };
+                s.agenda.meta = if all_sample {
+                    Meta::sample()
+                } else {
+                    Meta::live_ok()
+                };
             })
             .await;
     }
@@ -119,58 +199,58 @@ async fn plex_server(state: Arc<AppState>) {
     }
 }
 
+/// What's playing every 10 seconds; the watch history every minute (and
+/// whenever a stream ends, since that's when a play lands in it).
 async fn plex_activity(state: Arc<AppState>) {
+    let mut tick = interval(Duration::from_secs(10));
+    tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let Some((url, token)) = state.cfg.plex() else {
+        loop {
+            tick.tick().await;
+            let now = Utc::now();
+            state
+                .update(|s| {
+                    s.plex.streams = sample::plex_streams();
+                    s.plex.history = sample::plex_history(now);
+                    s.plex.activity_meta = Meta::sample();
+                })
+                .await;
+        }
+    };
+    let mut ticks: u32 = 0;
+    let mut last_count = 0;
     loop {
-        let now = Utc::now();
-        match state.cfg.tautulli() {
-            None => {
+        tick.tick().await;
+        let result = async {
+            let streams = sources::plex::fetch_sessions(&state.http, url, token).await?;
+            let history = if ticks.is_multiple_of(6) || streams.len() < last_count {
+                Some(sources::plex::fetch_history(&state.http, url, token, 6).await?)
+            } else {
+                None
+            };
+            anyhow::Ok((streams, history))
+        }
+        .await;
+        ticks = ticks.wrapping_add(1);
+        match result {
+            Ok((streams, history)) => {
+                last_count = streams.len();
                 state
                     .update(|s| {
-                        s.plex.streams = sample::plex_streams();
-                        s.plex.history = sample::plex_history(now);
-                        s.plex.activity_meta = Meta::sample();
+                        s.plex.streams = streams;
+                        if let Some(h) = history {
+                            s.plex.history = h;
+                        }
+                        s.plex.activity_meta = Meta::live_ok();
                     })
                     .await
             }
-            Some((url, key)) => {
-                let result = async {
-                    let streams = sources::plex::fetch_activity(&state.http, url, key).await?;
-                    let history = sources::plex::fetch_history(&state.http, url, key, 6).await?;
-                    anyhow::Ok((streams, history))
-                }
-                .await;
-                match result {
-                    Ok((streams, history)) => {
-                        state
-                            .update(|s| {
-                                s.plex.streams = streams;
-                                s.plex.history = history;
-                                s.plex.activity_meta = Meta::live_ok();
-                            })
-                            .await
-                    }
-                    Err(e) => {
-                        tracing::warn!("tautulli: {e:#}");
-                        state.update(|s| s.plex.activity_meta = err_meta(&s.plex.activity_meta, &e)).await
-                    }
-                }
+            Err(e) => {
+                tracing::warn!("plex activity: {e:#}");
+                state
+                    .update(|s| s.plex.activity_meta = err_meta(&s.plex.activity_meta, &e))
+                    .await
             }
         }
-        // Check again in 15 seconds, or right away when the webhook fires.
-        let _ = timeout(Duration::from_secs(15), state.plex_kick.notified()).await;
-    }
-}
-
-/// The Leaf is sample data in the POC. The real NissanConnect client plugs in here.
-async fn leaf(state: Arc<AppState>) {
-    loop {
-        state.leaf_kick.notified().await;
-        let now = Utc::now();
-        state
-            .update(|s| {
-                s.leaf.reading_at = Some(now);
-                s.leaf.meta = Meta::sample();
-            })
-            .await;
     }
 }

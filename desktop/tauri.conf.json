@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Dashboard",
-  "version": "0.1.0",
   "identifier": "dev.personal.dashboard",
   "build": {
     "frontendDist": "dist"

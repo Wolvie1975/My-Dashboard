@@ -8,29 +8,44 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 
+use crate::charge;
 use crate::state::AppState;
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
-        .route("/", get(|s: State<Arc<AppState>>| asset(s, Path("index.html".to_string()))))
+        .route(
+            "/",
+            get(|s: State<Arc<AppState>>| asset(s, Path("index.html".to_string()))),
+        )
         .route("/api/snapshot", get(snapshot))
         .route("/api/ws", get(ws))
-        .route("/api/leaf/refresh", post(leaf_refresh))
-        .route("/api/hooks/tautulli", post(tautulli_hook))
+        .route("/api/charge", post(charge_start).delete(charge_cancel))
+        .route("/api/charge/plugged-in", post(charge_replug))
         .route("/healthz", get(|| async { "ok" }))
         .route("/{file}", get(asset))
-        .layer(middleware::from_fn_with_state(state.clone(), tailscale_allowlist))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            tailscale_allowlist,
+        ))
         .with_state(state)
 }
 
 /// `tailscale serve` adds `Tailscale-User-Login` to requests from people on
 /// your tailnet. When DASH_ALLOWED_USERS is set, only those logins get in.
 /// Requests without the header come straight to 127.0.0.1 from this machine
-/// (the Fedora desktop app, Tautulli's webhook) and are allowed.
-async fn tailscale_allowlist(State(state): State<Arc<AppState>>, req: Request, next: Next) -> Response {
+/// (such as the Fedora desktop app) and are allowed.
+async fn tailscale_allowlist(
+    State(state): State<Arc<AppState>>,
+    req: Request,
+    next: Next,
+) -> Response {
     let allowed = &state.cfg.allowed_users;
     if !allowed.is_empty() {
-        if let Some(login) = req.headers().get("Tailscale-User-Login").and_then(|v| v.to_str().ok()) {
+        if let Some(login) = req
+            .headers()
+            .get("Tailscale-User-Login")
+            .and_then(|v| v.to_str().ok())
+        {
             if !allowed.iter().any(|a| a == &login.to_lowercase()) {
                 tracing::warn!("refused tailnet user {login}");
                 return (StatusCode::FORBIDDEN, "This dashboard is private.").into_response();
@@ -44,13 +59,33 @@ async fn snapshot(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     Json(state.snapshot().await)
 }
 
-async fn leaf_refresh(State(state): State<Arc<AppState>>) -> StatusCode {
-    state.leaf_kick.notify_one();
-    StatusCode::ACCEPTED
+// The charging endpoints take JSON only, so a plain HTML form on another
+// site can't post to them. The new state reaches every screen over the
+// WebSocket; the response only says whether it worked.
+
+fn charge_reply(result: Result<(), String>) -> Response {
+    match result {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(msg) => (StatusCode::BAD_REQUEST, msg).into_response(),
+    }
 }
 
-async fn tautulli_hook(State(state): State<Arc<AppState>>) -> StatusCode {
-    state.plex_kick.notify_one();
+async fn charge_start(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<charge::StartRequest>,
+) -> Response {
+    charge_reply(charge::start(&state, req).await)
+}
+
+async fn charge_replug(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<charge::ReplugRequest>,
+) -> Response {
+    charge_reply(charge::replug(&state, req).await)
+}
+
+async fn charge_cancel(State(state): State<Arc<AppState>>) -> StatusCode {
+    charge::cancel(&state).await;
     StatusCode::NO_CONTENT
 }
 
