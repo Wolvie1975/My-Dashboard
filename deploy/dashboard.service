@@ -1,0 +1,20 @@
+# systemd user service for the Fedora host.
+#   mkdir -p ~/.config/systemd/user ~/dashboard
+#   cp target/release/dashboard ~/dashboard/ && cp dashboard.env ~/dashboard/
+#   cp deploy/dashboard.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now dashboard
+#   loginctl enable-linger "$USER"      # keep running when you're logged out
+#   sudo tailscale serve --bg 8080      # https://<machine>.<tailnet>.ts.net
+[Unit]
+Description=Personal dashboard
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/dashboard
+EnvironmentFile=%h/dashboard/dashboard.env
+ExecStart=%h/dashboard/dashboard
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["crates/dash-core", "crates/dash-server"]
+# The Tauri desktop shell has its own Cargo.toml and is built separately
+# (it needs WebView2 on Windows or WebKitGTK on Linux).
+exclude = ["desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1"
+axum = { version = "0.8", features = ["ws"] }
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+ical = "0.11"
+iana-time-zone = "0.1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rrule = "0.14"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
