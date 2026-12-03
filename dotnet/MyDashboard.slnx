@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MyDashboard.Core/MyDashboard.Core.csproj" />
+    <Project Path="src/MyDashboard.Web.Client/MyDashboard.Web.Client.csproj" />
+    <Project Path="src/MyDashboard.Web/MyDashboard.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MyDashboard.Tests/MyDashboard.Tests.csproj" />
+  </Folder>
+</Solution>
