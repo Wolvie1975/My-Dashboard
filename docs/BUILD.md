@@ -25,13 +25,6 @@ my-dashboard/
 │   ├── dist/               placeholder page (the real UI comes from the host)
 │   ├── icons/
 │   └── tauri.conf.json     bundle targets: msi, nsis, deb, rpm
-├── dotnet/                 .NET 10 Blazor Web App (Interactive Auto), separate solution
-│   ├── MyDashboard.slnx
-│   ├── src/
-│   │   ├── MyDashboard.Core/        models + services, registered by AddDashboardCore()
-│   │   ├── MyDashboard.Web/         Blazor host (server + Interactive Server components)
-│   │   └── MyDashboard.Web.Client/  WebAssembly components
-│   └── tests/MyDashboard.Tests/     xUnit tests for Core
 ├── deploy/
 │   └── dashboard.service   systemd user unit for the Rust host
 ├── docs/
@@ -40,8 +33,8 @@ my-dashboard/
 └── README.md
 ```
 
-Build outputs, all git-ignored: `target/` (workspace), `desktop/target/`,
-`desktop/gen/`, and `dotnet/**/bin`, `dotnet/**/obj`.
+Build outputs, all git-ignored: `target/` (workspace), `desktop/target/` and
+`desktop/gen/`.
 
 ### Where new code goes
 
@@ -52,8 +45,6 @@ Build outputs, all git-ignored: `target/` (workspace), `desktop/target/`,
 | A setting | `crates/dash-server/src/config.rs` and a commented line in `dashboard.env.example` |
 | UI for the Rust host | `web/` (if you add a file, also add it to the `include_str!` list in `web.rs`) |
 | Desktop-only behaviour | `desktop/src/main.rs` |
-| A .NET service | `dotnet/src/MyDashboard.Core/<Feature>/`, registered in `DependencyInjection.cs` |
-| A Blazor page | `MyDashboard.Web` (server) or `MyDashboard.Web.Client` (must run in the browser) |
 
 ## 2. Toolchains
 
@@ -61,7 +52,6 @@ Build outputs, all git-ignored: `target/` (workspace), `desktop/target/`,
 | --- | --- | --- |
 | Rust workspace | rustup, stable MSVC toolchain; VS Build Tools with "Desktop development with C++" | rustup stable; `sudo dnf install gcc` |
 | Tauri desktop | the above + WebView2 (built into Windows 10/11); `cargo install tauri-cli --version "^2"` | `sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel` and `sudo dnf group install c-development`; same `cargo install tauri-cli` |
-| .NET / Blazor | .NET 10 SDK (`winget install Microsoft.DotNet.SDK.10`) | `sudo dnf install dotnet-sdk-10.0` to build, or `aspnetcore-runtime-10.0` to only run a published build |
 
 The Rust server uses rustls, so it needs no OpenSSL. Only the Tauri build on
 Linux does.
@@ -76,8 +66,8 @@ All commands run from the repo root unless noted.
 cargo build -p dash-server                 # debug
 cargo build --release -p dash-server       # -> target/release/dashboard(.exe)
 cargo test --workspace                     # dash-core parser tests
-cargo fmt --all --check                    # not clean yet: run `cargo fmt --all` once
-cargo clippy --workspace -- -D warnings    # not clean yet: a few lints to fix first
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 Run it locally:
@@ -117,29 +107,13 @@ folder (`%APPDATA%\dev.personal.dashboard\` on Windows,
 `{"host": "https://<fedora-name>.<tailnet>.ts.net"}`, then
 `http://127.0.0.1:8080`.
 
-### Blazor app (`dotnet/`)
-
-```sh
-cd dotnet
-dotnet build
-dotnet test
-dotnet watch --project src/MyDashboard.Web          # http://localhost:5216, hot reload
-dotnet publish src/MyDashboard.Web -c Release -o ../publish/web
-```
-
-`publish/` is a build output and is git-ignored.
-
 ## 4. Deploy to the Fedora host
 
-Both apps listen on 127.0.0.1 only. Tailscale is the only way in from other
-devices, and Funnel stays off.
+The dashboard listens on 127.0.0.1:8080 only. Tailscale is the only way in
+from other devices (`https://<fedora-name>.<tailnet>.ts.net`), and Funnel
+stays off.
 
-| App | Local port | Tailnet URL |
-| --- | --- | --- |
-| Rust dashboard | 127.0.0.1:8080 | `https://<fedora-name>.<tailnet>.ts.net` |
-| Blazor app | 127.0.0.1:5216 | `https://<fedora-name>.<tailnet>.ts.net:8443` |
-
-### Rust dashboard (systemd user service)
+### Dashboard (systemd user service)
 
 ```bash
 git pull && cargo build --release -p dash-server
@@ -166,39 +140,6 @@ Start, Stop, Pause and Resume.
 Set `DASH_ALLOWED_USERS` in `dashboard.env` to your Tailscale login so nobody
 else on the tailnet gets in.
 
-### Blazor app (systemd user service)
-
-The repo doesn't have a unit for this yet. Add it as `deploy/mydashboard-web.service`:
-
-```ini
-[Unit]
-Description=MyDashboard Blazor app
-After=network-online.target
-
-[Service]
-WorkingDirectory=%h/mydashboard-web
-ExecStart=/usr/bin/dotnet %h/mydashboard-web/MyDashboard.Web.dll
-Environment=ASPNETCORE_ENVIRONMENT=Production
-Environment=ASPNETCORE_URLS=http://127.0.0.1:5216
-Restart=on-failure
-RestartSec=5
-
-[Install]
-WantedBy=default.target
-```
-
-```bash
-cd dotnet && dotnet publish src/MyDashboard.Web -c Release -o ~/mydashboard-web
-cp ../deploy/mydashboard-web.service ~/.config/systemd/user/
-systemctl --user daemon-reload && systemctl --user enable --now mydashboard-web
-sudo tailscale serve --bg --https=8443 5216
-```
-
-Tailscale serve handles HTTPS. `UseHttpsRedirection` only logs a warning
-because the app has no HTTPS port of its own, which is expected. If the Blazor
-app needs secrets later, put them in a 0600 env file and point the unit at it
-with `EnvironmentFile=`, the same as the Rust service.
-
 ### Desktop app on each machine
 
 - **Windows:** run the `.msi` from `cargo tauri build`, then set the host in
@@ -210,10 +151,3 @@ with `EnvironmentFile=`, the same as the Rust service.
 ### Phone
 
 Install Tailscale, open the tailnet URL, and use "Add to Home Screen".
-
-## 5. Open question
-
-The branch now holds two web front ends: the Rust host's `web/` UI (live
-calendar and Plex today) and the Blazor scaffold in `dotnet/` (template pages
-so far). This spec builds and deploys both side by side. Once you decide which
-one carries the dashboard forward, the other's section can be dropped.
