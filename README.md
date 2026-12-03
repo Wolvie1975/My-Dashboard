@@ -14,7 +14,7 @@ without opening your network.
 | Weather | **Live** for a ZIP code (`WEATHER_ZIP`): now, the next 8 hours and 5 days from Open-Meteo, with icons, plus severe weather alerts from the National Weather Service. No account or key. |
 | Calendar (work + Google) | **Live** from private ICS links. Handles recurring events, skipped instances, moved instances, and Outlook's Windows time zone names. |
 | Plex server status + libraries | **Live** from Plex's local API |
-| Plex now playing + recently played | **Live** from Tautulli, with instant updates through a Tautulli webhook |
+| Plex now playing + recently played | **Live** from Plex's local API: what's playing every 10 seconds, the watch history every minute |
 | Mail | Shortcuts to Work (Office 365), Gmail and Proton. No unread counts, so no sign-ins. |
 | Leaf charging | Enter the battery level and plug-in time (the temperature band is picked from the live weather); it works out when to stop at 85% (rates from the charging guide, high end in the cold), estimates the charge while it runs, and clears itself 30 minutes after the stop time. With Google set up, it adds a "Turn off car charger" event to Google Calendar at the stop time. NissanConnect no longer reports this car's battery. |
 | Desktop webmail panel | Clicking a mail account opens its webmail in a docked window |
@@ -26,7 +26,7 @@ If a live source fails, its last good data stays on screen with a warning.
 ## Layout
 
 ```
-crates/dash-core     data model, ICS and Plex/Tautulli readers, charge math, sample data (with tests)
+crates/dash-core     data model, ICS and Plex readers, charge math, sample data (with tests)
 crates/dash-server   the host: JSON API, WebSocket live updates, serves the web UI
 web/                 the UI: plain HTML/CSS/JS, no build step
 desktop/             Tauri v2 desktop window (built separately)
@@ -75,10 +75,6 @@ cargo build --release -p dash-server
 # then follow the steps at the top of deploy/dashboard.service
 ```
 
-For instant Plex updates, add a Webhook notification agent in Tautulli:
-URL `http://127.0.0.1:8080/api/hooks/tautulli`, method POST, triggers
-Playback Start, Stop, Pause and Resume.
-
 On your phone, install Tailscale, open `https://<fedora-name>.<tailnet>.ts.net`,
 and use "Add to Home Screen".
 
@@ -99,5 +95,4 @@ and use "Add to Home Screen".
 - `POST /api/charge`: start a charge, `{"start_pct": 57, "band": "normal|cold|deep", "plugged_in_at": "21:00"}`
 - `POST /api/charge/plugged-in`: plugged in at a different time, `{"plugged_in_at": "21:11"}`; the stop time moves
 - `DELETE /api/charge`: cancel the charge and delete its reminder
-- `POST /api/hooks/tautulli`: Tautulli webhook, refreshes Plex at once
 - `GET /healthz`

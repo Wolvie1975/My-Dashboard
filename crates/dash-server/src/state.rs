@@ -1,7 +1,7 @@
 use chrono::Utc;
 use dash_core::charge::Charge;
 use dash_core::{sample, Snapshot};
-use tokio::sync::{broadcast, Mutex, Notify, RwLock};
+use tokio::sync::{broadcast, Mutex, RwLock};
 
 use crate::config::Config;
 use crate::google::Calendar;
@@ -12,8 +12,6 @@ pub struct AppState {
     pub http: reqwest::Client,
     snapshot: RwLock<Snapshot>,
     changed: broadcast::Sender<()>,
-    /// Woken by the Tautulli webhook so playback changes show up at once.
-    pub plex_kick: Notify,
     /// Google Calendar, when set up and signed in: charging reminders.
     pub calendar: Option<Calendar>,
     /// Serializes changes to the charging session and its reminder.
@@ -51,7 +49,6 @@ impl AppState {
             cfg,
             snapshot: RwLock::new(snapshot),
             changed,
-            plex_kick: Notify::new(),
             calendar,
             charge_lock: Mutex::new(()),
         })

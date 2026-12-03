@@ -17,8 +17,6 @@ pub struct Config {
     pub cal_google_ics: Option<String>,
     pub plex_url: Option<String>,
     pub plex_token: Option<String>,
-    pub tautulli_url: Option<String>,
-    pub tautulli_api_key: Option<String>,
     /// US ZIP code for the weather. `None` = sample weather.
     pub weather_zip: Option<String>,
     /// Google OAuth client for the charging reminders. `None` = no reminders.
@@ -83,8 +81,6 @@ impl Config {
             cal_google_ics: var("CAL_GOOGLE_ICS"),
             plex_url: var("PLEX_URL"),
             plex_token: var("PLEX_TOKEN"),
-            tautulli_url: var("TAUTULLI_URL"),
-            tautulli_api_key: var("TAUTULLI_API_KEY"),
             weather_zip: var("WEATHER_ZIP"),
             google: match (var("GOOGLE_CLIENT_ID"), var("GOOGLE_CLIENT_SECRET")) {
                 (Some(client_id), Some(client_secret)) => Some(crate::google::GoogleConfig {
@@ -100,12 +96,5 @@ impl Config {
 
     pub fn plex(&self) -> Option<(&str, &str)> {
         Some((self.plex_url.as_deref()?, self.plex_token.as_deref()?))
-    }
-
-    pub fn tautulli(&self) -> Option<(&str, &str)> {
-        Some((
-            self.tautulli_url.as_deref()?,
-            self.tautulli_api_key.as_deref()?,
-        ))
     }
 }

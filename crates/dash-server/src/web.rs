@@ -21,7 +21,6 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/ws", get(ws))
         .route("/api/charge", post(charge_start).delete(charge_cancel))
         .route("/api/charge/plugged-in", post(charge_replug))
-        .route("/api/hooks/tautulli", post(tautulli_hook))
         .route("/healthz", get(|| async { "ok" }))
         .route("/{file}", get(asset))
         .layer(middleware::from_fn_with_state(
@@ -34,7 +33,7 @@ pub fn router(state: Arc<AppState>) -> Router {
 /// `tailscale serve` adds `Tailscale-User-Login` to requests from people on
 /// your tailnet. When DASH_ALLOWED_USERS is set, only those logins get in.
 /// Requests without the header come straight to 127.0.0.1 from this machine
-/// (the Fedora desktop app, Tautulli's webhook) and are allowed.
+/// (such as the Fedora desktop app) and are allowed.
 async fn tailscale_allowlist(
     State(state): State<Arc<AppState>>,
     req: Request,
@@ -87,11 +86,6 @@ async fn charge_replug(
 
 async fn charge_cancel(State(state): State<Arc<AppState>>) -> StatusCode {
     charge::cancel(&state).await;
-    StatusCode::NO_CONTENT
-}
-
-async fn tautulli_hook(State(state): State<Arc<AppState>>) -> StatusCode {
-    state.plex_kick.notify_one();
     StatusCode::NO_CONTENT
 }
 

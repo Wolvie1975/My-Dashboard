@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use chrono::{Duration as ChronoDuration, NaiveTime, TimeZone, Utc};
 use dash_core::{sample, sources, Event, Meta, SourceKind};
-use tokio::time::{interval, timeout, MissedTickBehavior};
+use tokio::time::{interval, MissedTickBehavior};
 
 use crate::state::AppState;
 
@@ -199,46 +199,58 @@ async fn plex_server(state: Arc<AppState>) {
     }
 }
 
+/// What's playing every 10 seconds; the watch history every minute (and
+/// whenever a stream ends, since that's when a play lands in it).
 async fn plex_activity(state: Arc<AppState>) {
+    let mut tick = interval(Duration::from_secs(10));
+    tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let Some((url, token)) = state.cfg.plex() else {
+        loop {
+            tick.tick().await;
+            let now = Utc::now();
+            state
+                .update(|s| {
+                    s.plex.streams = sample::plex_streams();
+                    s.plex.history = sample::plex_history(now);
+                    s.plex.activity_meta = Meta::sample();
+                })
+                .await;
+        }
+    };
+    let mut ticks: u32 = 0;
+    let mut last_count = 0;
     loop {
-        let now = Utc::now();
-        match state.cfg.tautulli() {
-            None => {
+        tick.tick().await;
+        let result = async {
+            let streams = sources::plex::fetch_sessions(&state.http, url, token).await?;
+            let history = if ticks.is_multiple_of(6) || streams.len() < last_count {
+                Some(sources::plex::fetch_history(&state.http, url, token, 6).await?)
+            } else {
+                None
+            };
+            anyhow::Ok((streams, history))
+        }
+        .await;
+        ticks = ticks.wrapping_add(1);
+        match result {
+            Ok((streams, history)) => {
+                last_count = streams.len();
                 state
                     .update(|s| {
-                        s.plex.streams = sample::plex_streams();
-                        s.plex.history = sample::plex_history(now);
-                        s.plex.activity_meta = Meta::sample();
+                        s.plex.streams = streams;
+                        if let Some(h) = history {
+                            s.plex.history = h;
+                        }
+                        s.plex.activity_meta = Meta::live_ok();
                     })
                     .await
             }
-            Some((url, key)) => {
-                let result = async {
-                    let streams = sources::plex::fetch_activity(&state.http, url, key).await?;
-                    let history = sources::plex::fetch_history(&state.http, url, key, 6).await?;
-                    anyhow::Ok((streams, history))
-                }
-                .await;
-                match result {
-                    Ok((streams, history)) => {
-                        state
-                            .update(|s| {
-                                s.plex.streams = streams;
-                                s.plex.history = history;
-                                s.plex.activity_meta = Meta::live_ok();
-                            })
-                            .await
-                    }
-                    Err(e) => {
-                        tracing::warn!("tautulli: {e:#}");
-                        state
-                            .update(|s| s.plex.activity_meta = err_meta(&s.plex.activity_meta, &e))
-                            .await
-                    }
-                }
+            Err(e) => {
+                tracing::warn!("plex activity: {e:#}");
+                state
+                    .update(|s| s.plex.activity_meta = err_meta(&s.plex.activity_meta, &e))
+                    .await
             }
         }
-        // Check again in 15 seconds, or right away when the webhook fires.
-        let _ = timeout(Duration::from_secs(15), state.plex_kick.notified()).await;
     }
 }

@@ -15,7 +15,7 @@ my-dashboard/
 ├── Cargo.toml              Rust workspace: dash-core + dash-server (desktop/ is excluded)
 ├── Cargo.lock
 ├── crates/
-│   ├── dash-core/          data model, ICS + Plex/Tautulli readers, charge math, sample data, unit tests
+│   ├── dash-core/          data model, ICS + Plex readers, charge math, sample data, unit tests
 │   └── dash-server/        axum host, binary `dashboard`: JSON API, WebSocket, serves web/,
 │                           Google Calendar reminders (`dashboard google-login`)
 ├── web/                    the dashboard UI: plain HTML/CSS/JS, no build step,
@@ -135,10 +135,6 @@ then `systemctl --user restart dashboard`.
 
 Check it: `curl http://127.0.0.1:8080/healthz` prints `ok`;
 `journalctl --user -u dashboard -f` shows which sources are live or sample.
-
-For instant Plex updates, add a Webhook agent in Tautulli: URL
-`http://127.0.0.1:8080/api/hooks/tautulli`, method POST, triggers Playback
-Start, Stop, Pause and Resume.
 
 Set `DASH_ALLOWED_USERS` in `dashboard.env` to your Tailscale login so nobody
 else on the tailnet gets in.
