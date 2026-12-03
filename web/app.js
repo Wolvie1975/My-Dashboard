@@ -124,6 +124,100 @@
     $('agenda-list').innerHTML = html || '<div class="empty">Nothing on the calendar this week.</div>';
   }
 
+  // ---- Weather -----------------------------------------------------------
+  // Icons are drawn here, no image files: a cloud made of circles, plus a
+  // sun, moon, rain, snow or lightning as the server's icon name says.
+  var WX = { sun: '#F5B95C', moon: '#C9D1DC', cloud: '#A3AEBD', dark: '#7F8A99', rain: '#4C8DFF', snow: '#E6EAF0', bolt: '#F5B95C' };
+  function wxCloud(color, dy) {
+    return '<g fill="' + color + '" transform="translate(0 ' + (dy || 0) + ')">' +
+      '<circle cx="9" cy="12" r="4"/><circle cx="14" cy="9.5" r="5"/><circle cx="18" cy="13" r="3.5"/>' +
+      '<rect x="5" y="12" width="16.5" height="4.5" rx="2.25"/></g>';
+  }
+  function wxSun(cx, cy, r) {
+    var rays = '';
+    for (var i = 0; i < 8; i++) {
+      var a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+      rays += '<line x1="' + (cx + c * r * 1.55).toFixed(2) + '" y1="' + (cy + s * r * 1.55).toFixed(2) +
+        '" x2="' + (cx + c * r * 2.1).toFixed(2) + '" y2="' + (cy + s * r * 2.1).toFixed(2) + '"/>';
+    }
+    return '<g stroke="' + WX.sun + '" stroke-width="1.8" stroke-linecap="round">' + rays + '</g>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + WX.sun + '"/>';
+  }
+  function wxMoon(cx, cy, r) {
+    // A disc with a bite taken out by a second, offset disc.
+    var id = 'm' + Math.random().toString(36).slice(2, 8);
+    return '<mask id="' + id + '"><rect width="24" height="24" fill="#fff"/><circle cx="' + (cx + r * 0.55) + '" cy="' + (cy - r * 0.45) + '" r="' + (r * 0.85) + '" fill="#000"/></mask>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + WX.moon + '" mask="url(#' + id + ')"/>';
+  }
+  function wxDrops(color, shape) {
+    var out = '';
+    [8, 12.5, 17].forEach(function (x) {
+      out += shape === 'dot' ? '<circle cx="' + x + '" cy="20.5" r="1.3" fill="' + color + '"/>'
+        : shape === 'flake' ? '<g stroke="' + color + '" stroke-width="1.4" stroke-linecap="round"><line x1="' + (x - 1.5) + '" y1="20.5" x2="' + (x + 1.5) + '" y2="20.5"/><line x1="' + x + '" y1="19" x2="' + x + '" y2="22"/></g>'
+        : '<line x1="' + x + '" y1="19" x2="' + (x - 1.5) + '" y2="22.5" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round"/>';
+    });
+    return out;
+  }
+  function wxIcon(name, size, label) {
+    var body;
+    switch (name) {
+      case 'clear-day': body = wxSun(12, 12, 4.5); break;
+      case 'clear-night': body = wxMoon(12, 12, 7); break;
+      case 'partly-day': body = wxSun(8, 8, 3.2) + wxCloud(WX.cloud, 3); break;
+      case 'partly-night': body = wxMoon(8.5, 7.5, 4.5) + wxCloud(WX.cloud, 3); break;
+      case 'fog':
+        body = '<g stroke="' + WX.cloud + '" stroke-width="2" stroke-linecap="round"><line x1="4" y1="8" x2="20" y2="8"/><line x1="6" y1="12.5" x2="18" y2="12.5"/><line x1="4" y1="17" x2="20" y2="17"/></g>';
+        break;
+      case 'drizzle': body = wxCloud(WX.cloud, -1) + wxDrops(WX.rain, 'dot'); break;
+      case 'rain': body = wxCloud(WX.dark, -1) + wxDrops(WX.rain); break;
+      case 'sleet': body = wxCloud(WX.dark, -1) + wxDrops(WX.rain, 'dot') + wxDrops(WX.snow, 'flake').replace(/<g /, '<g opacity="0.8" '); break;
+      case 'snow': body = wxCloud(WX.cloud, -1) + wxDrops(WX.snow, 'flake'); break;
+      case 'storm': body = wxCloud(WX.dark, -1) + '<path d="M13 15.5 10 20h3l-1.5 3.5L16 18.5h-3l1.5-3z" fill="' + WX.bolt + '"/>'; break;
+      default: body = wxCloud(WX.cloud, 2);
+    }
+    return '<svg class="wx-icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" role="img" aria-label="' + esc(label || name) + '">' + body + '</svg>';
+  }
+  function deg(f) { return f == null ? '--' : Math.round(f) + '°'; }
+
+  function renderWeather(w) {
+    if (!w) return;
+    $('weather-badge').innerHTML = badge(w.meta);
+    $('weather-place').textContent = w.place && w.meta.source === 'live' ? w.place.name : '';
+
+    $('weather-alerts').innerHTML = (w.alerts || []).map(function (a) {
+      var severe = a.severity === 'Extreme' || a.severity === 'Severe';
+      return '<div class="wx-alert' + (severe ? ' severe' : '') + '" role="alert">' +
+        '<span><b>' + esc(a.event) + '</b>' + (a.ends ? ' · until ' + esc(time12(new Date(a.ends))) : '') + '</span>' +
+        (a.headline ? '<span class="small">' + esc(a.headline) + '</span>' : '') + '</div>';
+    }).join('');
+
+    var c = w.current, today = (w.daily || [])[0];
+    $('weather-now').innerHTML = !c ? '<div class="empty">No weather yet.</div>' :
+      '<div class="wx-now-top">' + wxIcon(c.icon, 56, c.summary) + '<span class="wx-temp">' + esc(deg(c.temp_f)) + '</span></div>' +
+      '<div class="wx-summary">' + esc(c.summary) + '</div>' +
+      '<div class="muted small">Feels like ' + esc(deg(c.feels_like_f)) +
+        (c.wind_mph != null ? ' · Wind ' + esc(Math.round(c.wind_mph)) + ' mph' : '') +
+        (c.humidity_pct != null ? ' · Humidity ' + esc(c.humidity_pct) + '%' : '') + '</div>' +
+      (today ? '<div class="muted small">High ' + esc(deg(today.high_f)) + ' · Low ' + esc(deg(today.low_f)) + '</div>' : '');
+
+    $('weather-hours').innerHTML = (w.hourly || []).map(function (h, i) {
+      var label = i === 0 ? 'Now' : fmt({ hour: 'numeric' }).format(new Date(h.at));
+      return '<div class="wx-hour' + (i === 0 ? ' now' : '') + '">' +
+        '<span class="wx-hour-time">' + esc(label) + '</span>' + wxIcon(h.icon, 28, h.summary) +
+        '<span class="wx-hour-temp">' + esc(deg(h.temp_f)) + '</span>' +
+        '<span class="wx-pop">' + (h.precip_pct >= 20 ? esc(h.precip_pct) + '%' : '') + '</span></div>';
+    }).join('');
+
+    $('weather-days').innerHTML = (w.daily || []).map(function (d, i) {
+      // Dates come as YYYY-MM-DD; read them at noon UTC so no zone shifts the day.
+      var name = i === 0 ? 'Today' : new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(d.date + 'T12:00:00Z'));
+      return '<div class="wx-day" title="' + esc(d.summary) + '">' +
+        '<span class="wx-day-name">' + esc(name) + '</span>' + wxIcon(d.icon, 24, d.summary) +
+        '<span class="wx-pop">' + (d.precip_pct >= 20 ? esc(d.precip_pct) + '%' : '') + '</span>' +
+        '<span class="wx-day-range">' + esc(deg(d.high_f)) + ' <span class="lo">' + esc(deg(d.low_f)) + '</span></span></div>';
+    }).join('');
+  }
+
   // ---- Charging ----------------------------------------------------------
   // The server does the real math (dash-core/src/charge.rs). This copy of the
   // rates only drives the preview under the form before Start is pressed.
@@ -151,6 +245,19 @@
   }
   function chargeTarget() { return (snap && snap.charge && snap.charge.target_pct) || 85; }
 
+  // Pick the temperature band from the live outdoor temperature, until the
+  // band is changed by hand (a garaged car charges at the normal rate).
+  var chargeBandEdited = false;
+  function autoBand() {
+    var w = snap && snap.weather, hint = $('charge-band-hint');
+    var t = w && w.meta && w.meta.source === 'live' && w.current ? w.current.temp_f : null;
+    if (chargeBandEdited || t == null) { hint.hidden = true; return; }
+    $('charge-band').value = t >= 32 ? 'normal' : t >= 15 ? 'cold' : 'deep';
+    hint.className = 'small band-hint';
+    hint.textContent = 'Picked from the current ' + Math.round(t) + '°F. Change it if the car is garaged.';
+    hint.hidden = false;
+  }
+
   function chargePreview() {
     var pct = parseInt($('charge-pct').value, 10), at = $('charge-at').value, target = chargeTarget(), out = '';
     if (!isNaN(pct) && pct >= 0 && pct <= 100 && /^\d\d:\d\d$/.test(at)) {
@@ -175,6 +282,7 @@
       $('charge-replug').hidden = true;
       $('charge-actions').hidden = true;
       if (!chargeAtEdited) $('charge-at').value = clockNow();
+      autoBand();
       chargePreview();
       return;
     }
@@ -262,6 +370,7 @@
     $('host-name').textContent = snap.host;
     renderMail(snap.mail);
     renderAgenda(snap.agenda);
+    renderWeather(snap.weather);
     renderCharge(snap.charge);
     renderPlex(snap.plex);
     $('synced').textContent = 'Overview · updated ' + ago(snap.generated_at);
@@ -322,7 +431,7 @@
     if (isNaN(pct) || pct < 0 || pct > 100) { chargeError('Enter the battery level, from 0 to 100.'); return; }
     if (!/^\d\d:\d\d$/.test($('charge-at').value)) { chargeError('Enter the plug-in time.'); return; }
     chargeSend('POST', '/api/charge', { start_pct: pct, band: $('charge-band').value, plugged_in_at: $('charge-at').value })
-      .then(function (ok) { if (ok) { $('charge-pct').value = ''; chargeAtEdited = false; } });
+      .then(function (ok) { if (ok) { $('charge-pct').value = ''; chargeAtEdited = false; chargeBandEdited = false; } });
   });
   // Recalculate now: fetch the latest state (in case another screen changed
   // it) and redraw the estimate. The card also redraws itself every 10 seconds.
@@ -336,7 +445,7 @@
       .then(function () { render(); btn.disabled = false; });
   });
   $('charge-pct').addEventListener('input', chargePreview);
-  $('charge-band').addEventListener('change', chargePreview);
+  $('charge-band').addEventListener('change', function () { chargeBandEdited = true; $('charge-band-hint').hidden = true; chargePreview(); });
   $('charge-at').addEventListener('input', function () { chargeAtEdited = true; chargePreview(); });
   $('charge-replug-open').addEventListener('click', function () { showReplug(true); });
   $('charge-replug-close').addEventListener('click', function () { showReplug(false); });

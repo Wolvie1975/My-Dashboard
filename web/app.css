@@ -70,12 +70,14 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
   display: grid; gap: 20px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-areas:
+    "weather weather weather"
     "mail agenda agenda"
     "charge agenda agenda"
     "playing playing server"
     "history history history";
   align-items: start;
 }
+.area-weather { grid-area: weather; }
 .area-mail { grid-area: mail; }
 .area-agenda { grid-area: agenda; align-self: stretch; }
 .area-charge { grid-area: charge; }
@@ -117,6 +119,33 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
 .ev.past { opacity: 0.55; }
 .ev.now .ev-body { outline: 1px solid var(--line-strong); }
 .empty { color: var(--muted); padding: 8px 0; }
+
+/* Weather */
+.wx { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 2.2fr) minmax(220px, 1.2fr); gap: 28px; align-items: start; }
+.wx-now { display: flex; flex-direction: column; gap: 6px; }
+.wx-now-top { display: flex; align-items: center; gap: 12px; }
+.wx-temp { font-family: var(--mono); font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.wx-summary { font-weight: 600; font-size: 15px; }
+.wx-hours { display: grid; grid-template-columns: repeat(8, minmax(46px, 1fr)); gap: 6px; overflow-x: auto; }
+.wx-hour { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 10px; background: var(--raised); }
+.wx-hour.now { outline: 1px solid var(--line-strong); }
+.wx-hour-time { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.wx-hour-temp { font-family: var(--mono); font-weight: 700; }
+.wx-pop { font-size: 11px; color: #7FB0FF; min-height: 14px; }
+.wx-days { display: flex; flex-direction: column; }
+.wx-day { display: grid; grid-template-columns: 52px 26px 1fr auto; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.wx-day:first-child { border-top: 0; padding-top: 0; }
+.wx-day-name { font-weight: 600; }
+.wx-day-range { font-family: var(--mono); text-align: right; white-space: nowrap; }
+.wx-day-range .lo { color: var(--muted); }
+.wx-alert { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 10px; background: var(--amber-bg); color: var(--amber); border-left: 3px solid var(--amber); }
+.wx-alert.severe { background: #3A1616; color: var(--red); border-left-color: var(--red); }
+.wx-alert b { font-weight: 700; }
+.wx-alert .small { color: var(--text-2); }
+#weather-alerts { display: flex; flex-direction: column; gap: 8px; }
+#weather-alerts:empty { display: none; }
+.wx-icon { flex: none; display: block; }
+.band-hint { color: var(--green); }
 
 /* Charging */
 .charge-main { display: flex; align-items: center; gap: 20px; }
@@ -166,8 +195,17 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
 @media (max-width: 1180px) and (min-width: 761px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "mail charge" "agenda agenda" "playing playing" "server server" "history history";
+    grid-template-areas: "weather weather" "mail charge" "agenda agenda" "playing playing" "server server" "history history";
   }
+}
+
+/* Weather: days move under the hours when the row gets narrow */
+@media (max-width: 1500px) and (min-width: 761px) {
+  .wx { grid-template-columns: minmax(200px, 1fr) minmax(0, 2.4fr); }
+  .wx-days { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .wx-day { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 4px; border-top: 0; padding: 8px 4px; border-radius: 10px; background: var(--raised); }
+  .wx-day:first-child { padding-top: 8px; }
+  .wx-day-range { text-align: center; }
 }
 
 /* Phones: layout M1, stacked cards and a bottom tab bar */
@@ -180,7 +218,7 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
   .date { font-size: 12px; }
   .grid {
     grid-template-columns: minmax(0, 1fr); gap: 14px;
-    grid-template-areas: "mail" "agenda" "charge" "playing" "server" "history";
+    grid-template-areas: "weather" "mail" "agenda" "charge" "playing" "server" "history";
   }
   .card { padding: 14px; gap: 10px; }
   .desktop-only { display: none; }
@@ -198,6 +236,9 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
   .ev-body .small { display: none; }
   .ev.later, .day-label.later { display: none; }
   .charge-ring { width: 72px; height: 72px; }
+  .wx { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .wx-temp { font-size: 36px; }
+  .wx-hours { grid-template-columns: repeat(8, 56px); padding-bottom: 4px; }
   .charge-form { grid-template-columns: minmax(0, 1fr); }
   .stream { padding: 0; background: none; gap: 12px; }
   .poster { width: 36px; height: 52px; }

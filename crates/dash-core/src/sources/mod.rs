@@ -1,5 +1,6 @@
 pub mod calendar;
 pub mod plex;
+pub mod weather;
 
 /// Read a JSON value as an integer, whether the API sent a number or a
 /// numeric string (Tautulli does both).

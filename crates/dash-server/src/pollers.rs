@@ -16,7 +16,73 @@ pub fn spawn_all(state: Arc<AppState>) {
     tokio::spawn(calendars(state.clone()));
     tokio::spawn(plex_server(state.clone()));
     tokio::spawn(plex_activity(state.clone()));
+    tokio::spawn(weather(state.clone()));
     tokio::spawn(crate::charge::clear_when_done(state));
+}
+
+/// Forecast and alerts every 5 minutes. The ZIP code is looked up once (and
+/// again after a failed lookup). If the alerts fail but the forecast works,
+/// the forecast updates and the last alerts stay, with a warning.
+async fn weather(state: Arc<AppState>) {
+    let mut tick = interval(Duration::from_secs(300));
+    tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let Some(zip) = state.cfg.weather_zip.clone() else {
+        loop {
+            tick.tick().await;
+            let w = sample::weather(state.cfg.tz, Utc::now());
+            state.update(|s| s.weather = w).await;
+        }
+    };
+    let mut place = None;
+    loop {
+        tick.tick().await;
+        if place.is_none() {
+            match sources::weather::geocode_zip(&state.http, &zip).await {
+                Ok(p) => {
+                    tracing::info!("weather: ZIP {zip} is {}", p.name);
+                    place = Some(p);
+                }
+                Err(e) => {
+                    tracing::warn!("weather: {e:#}");
+                    state
+                        .update(|s| s.weather.meta = err_meta(&s.weather.meta, &e))
+                        .await;
+                    continue;
+                }
+            }
+        }
+        let Some(p) = place.as_ref() else { continue };
+        let forecast = sources::weather::fetch_forecast(&state.http, p).await;
+        let alerts = sources::weather::fetch_alerts(&state.http, p).await;
+        if let Err(e) = &forecast {
+            tracing::warn!("weather: {e:#}");
+        }
+        if let Err(e) = &alerts {
+            tracing::warn!("weather alerts: {e:#}");
+        }
+        state
+            .update(|s| {
+                let w = &mut s.weather;
+                w.place = Some(p.clone());
+                match forecast {
+                    Ok((current, hourly, daily)) => {
+                        w.current = Some(current);
+                        w.hourly = hourly;
+                        w.daily = daily;
+                        w.meta = Meta::live_ok();
+                    }
+                    Err(e) => w.meta = err_meta(&w.meta, &e),
+                }
+                match alerts {
+                    Ok(a) => w.alerts = a,
+                    Err(e) if w.meta.error.is_none() => {
+                        w.meta.error = Some(format!("alerts unavailable: {e:#}"))
+                    }
+                    Err(_) => {}
+                }
+            })
+            .await;
+    }
 }
 
 fn err_meta(prev: &Meta, err: &anyhow::Error) -> Meta {

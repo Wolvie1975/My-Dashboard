@@ -11,11 +11,12 @@ without opening your network.
 | Widget | Status |
 | --- | --- |
 | Clock (12-hour) | Works |
+| Weather | **Live** for a ZIP code (`WEATHER_ZIP`): now, the next 8 hours and 5 days from Open-Meteo, with icons, plus severe weather alerts from the National Weather Service. No account or key. |
 | Calendar (work + Google) | **Live** from private ICS links. Handles recurring events, skipped instances, moved instances, and Outlook's Windows time zone names. |
 | Plex server status + libraries | **Live** from Plex's local API |
 | Plex now playing + recently played | **Live** from Tautulli, with instant updates through a Tautulli webhook |
 | Mail | Shortcuts to Work (Office 365), Gmail and Proton. No unread counts, so no sign-ins. |
-| Leaf charging | Enter the battery level and plug-in time; it works out when to stop at 85% (rates from the charging guide, high end in the cold), estimates the charge while it runs, and clears itself 30 minutes after the stop time. With Google set up, it adds a "Turn off car charger" event to Google Calendar at the stop time. NissanConnect no longer reports this car's battery. |
+| Leaf charging | Enter the battery level and plug-in time (the temperature band is picked from the live weather); it works out when to stop at 85% (rates from the charging guide, high end in the cold), estimates the charge while it runs, and clears itself 30 minutes after the stop time. With Google set up, it adds a "Turn off car charger" event to Google Calendar at the stop time. NissanConnect no longer reports this car's battery. |
 | Desktop webmail panel | Clicking a mail account opens its webmail in a docked window |
 | Phone | Responsive layout, installable to the home screen. Mail taps open the Outlook and Gmail apps. |
 

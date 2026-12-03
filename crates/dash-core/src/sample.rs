@@ -161,3 +161,76 @@ pub fn plex_history(now: DateTime<Utc>) -> Vec<HistoryItem> {
         item("Charade (1963)", "Jason", "Living Room TV", 70),
     ]
 }
+
+pub fn weather(tz: Tz, now: DateTime<Utc>) -> Weather {
+    use crate::sources::weather::{describe, icon};
+    let ts = now.timestamp();
+    let hour_start = Utc.timestamp_opt(ts - ts.rem_euclid(3600), 0).unwrap();
+    let today = now.with_timezone(&tz).date_naive();
+    let temps = [31.0, 33.0, 35.0, 36.0, 34.0, 30.0, 27.0, 25.0];
+    let hourly = temps
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let at = hour_start + Duration::hours(i as i64);
+            let local_hour = at.with_timezone(&tz).format("%H").to_string();
+            let is_day = ("07".."17").contains(&local_hour.as_str());
+            let code = if i < 4 { 2 } else { 71 };
+            HourWeather {
+                at,
+                temp_f: *t,
+                code,
+                summary: describe(code).into(),
+                icon: icon(code, is_day).into(),
+                is_day,
+                precip_pct: Some(if i < 4 { 10 } else { 60 }),
+            }
+        })
+        .collect();
+    let days = [
+        (36.0, 22.0, 71, 60),
+        (29.0, 15.0, 3, 20),
+        (34.0, 18.0, 0, 0),
+        (41.0, 25.0, 2, 10),
+        (45.0, 30.0, 61, 50),
+    ];
+    let daily = days
+        .iter()
+        .enumerate()
+        .map(|(i, (hi, lo, code, p))| DayWeather {
+            date: today + Duration::days(i as i64),
+            high_f: *hi,
+            low_f: *lo,
+            code: *code,
+            summary: describe(*code).into(),
+            icon: icon(*code, true).into(),
+            precip_pct: Some(*p),
+        })
+        .collect();
+    Weather {
+        place: Some(Place {
+            name: "Sample town".into(),
+            lat: 0.0,
+            lon: 0.0,
+        }),
+        current: Some(CurrentWeather {
+            temp_f: 31.0,
+            feels_like_f: 24.0,
+            code: 2,
+            summary: describe(2).into(),
+            icon: icon(2, true).into(),
+            is_day: true,
+            wind_mph: Some(11.0),
+            humidity_pct: Some(72),
+        }),
+        hourly,
+        daily,
+        alerts: vec![WeatherAlert {
+            event: "Winter Weather Advisory".into(),
+            headline: "Sample alert: light snow this evening".into(),
+            severity: "Moderate".into(),
+            ends: Some(hour_start + Duration::hours(10)),
+        }],
+        meta: Meta::sample(),
+    }
+}

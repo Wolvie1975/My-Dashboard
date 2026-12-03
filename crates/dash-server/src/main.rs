@@ -42,11 +42,12 @@ async fn main() -> anyhow::Result<()> {
     }
 
     tracing::info!(
-        "calendars: work={}, google={} · plex={} · tautulli={} · tz={}",
+        "calendars: work={}, google={} · plex={} · tautulli={} · weather={} · tz={}",
         on(cfg.cal_work_ics.is_some()),
         on(cfg.cal_google_ics.is_some()),
         on(cfg.plex().is_some()),
         on(cfg.tautulli().is_some()),
+        on(cfg.weather_zip.is_some()),
         cfg.tz.name()
     );
     let bind = cfg.bind;

@@ -54,6 +54,75 @@ pub struct Snapshot {
     pub agenda: Agenda,
     pub charge: crate::charge::Charge,
     pub plex: Plex,
+    pub weather: Weather,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Weather {
+    pub place: Option<Place>,
+    pub current: Option<CurrentWeather>,
+    /// The next 8 hours, starting with the current one.
+    pub hourly: Vec<HourWeather>,
+    /// Today and the next 4 days.
+    pub daily: Vec<DayWeather>,
+    /// Active NWS alerts, most severe first.
+    pub alerts: Vec<WeatherAlert>,
+    pub meta: Meta,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Place {
+    /// "Overland Park, KS"
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct CurrentWeather {
+    pub temp_f: f64,
+    pub feels_like_f: f64,
+    /// WMO weather code.
+    pub code: u8,
+    pub summary: String,
+    /// Which icon to draw: clear-day, partly-night, rain, snow, ...
+    pub icon: String,
+    pub is_day: bool,
+    pub wind_mph: Option<f64>,
+    pub humidity_pct: Option<u8>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct HourWeather {
+    pub at: DateTime<Utc>,
+    pub temp_f: f64,
+    pub code: u8,
+    pub summary: String,
+    pub icon: String,
+    pub is_day: bool,
+    /// Chance of rain or snow, 0–100.
+    pub precip_pct: Option<u8>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct DayWeather {
+    pub date: chrono::NaiveDate,
+    pub high_f: f64,
+    pub low_f: f64,
+    pub code: u8,
+    pub summary: String,
+    pub icon: String,
+    pub precip_pct: Option<u8>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct WeatherAlert {
+    /// "Winter Storm Warning"
+    pub event: String,
+    pub headline: String,
+    /// Extreme, Severe, Moderate, Minor or Unknown.
+    pub severity: String,
+    pub ends: Option<DateTime<Utc>>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]

@@ -43,6 +43,7 @@ impl AppState {
             },
             charge: Charge::new(calendar.is_some(), crate::charge::load_session()),
             plex: Default::default(),
+            weather: Default::default(),
         };
         let (changed, _) = broadcast::channel(16);
         Ok(AppState {

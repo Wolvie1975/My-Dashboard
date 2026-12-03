@@ -23,6 +23,7 @@
     </div>
     <div class="nav-links">
       <a href="#top" class="active">Overview</a>
+      <a href="#weather">Weather</a>
       <a href="#mail">Mail</a>
       <a href="#agenda">Calendar</a>
       <a href="#charge">Charging</a>
@@ -47,6 +48,19 @@
     </header>
 
     <div class="grid">
+      <section id="weather" class="card area-weather" aria-labelledby="weather-h">
+        <div class="card-head">
+          <h2 id="weather-h">Weather</h2><span class="badge-slot" id="weather-badge"></span>
+          <span class="muted small push" id="weather-place"></span>
+        </div>
+        <div id="weather-alerts"></div>
+        <div class="wx">
+          <div class="wx-now" id="weather-now"></div>
+          <div class="wx-hours" id="weather-hours" aria-label="Next 8 hours"></div>
+          <div class="wx-days" id="weather-days" aria-label="Next 5 days"></div>
+        </div>
+      </section>
+
       <section id="mail" class="card area-mail" aria-labelledby="mail-h">
         <div class="card-head"><h2 id="mail-h">Mail</h2></div>
         <div id="mail-list"></div>
@@ -80,6 +94,7 @@
               <option value="cold">15–31°F · 3.5 min per 1%</option>
               <option value="deep">Below 15°F · 4.5 min per 1%</option>
             </select>
+            <span class="small" id="charge-band-hint" hidden></span>
           </label>
           <div class="wide charge-submit">
             <span class="muted small" id="charge-preview"></span>
