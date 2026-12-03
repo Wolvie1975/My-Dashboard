@@ -34,12 +34,14 @@ If Tautulli isn't a service with that name, it may run in a container:
 sudo ss -tlnp | grep -E ':32400|:8181'
 ```
 
-Good: `0.0.0.0:32400` and `0.0.0.0:8181` (or `*:`). These accept
+Good: `0.0.0.0:32400` and `0.0.0.0:8181` (or `*:` or `[::]:`). These accept
 connections from the network.
 
 Not good: `127.0.0.1:8181` means Tautulli only answers on the Fedora box
 itself. Fix it in Tautulli: **Settings → Web Interface → HTTP Host**, set it
-to `0.0.0.0`, save, and restart Tautulli.
+to `0.0.0.0`, save, and restart Tautulli. (If Tautulli runs in Docker or
+Podman, `ss` will show `docker-proxy` or `rootlessport` instead—check that
+its port mapping isn't bound to `127.0.0.1:8181:8181` as well.)
 
 ## 4. Do they answer locally?
 
@@ -58,7 +60,7 @@ from Plex's settings file:
 sudo grep -o 'PlexOnlineToken="[^"]*"' \
   "/var/lib/plexmediaserver/Library/Application Support/Plex Media Server/Preferences.xml"
 ```
-
+o4HAkVcdpoHWcqQmtEy7
 The token is the part inside the quotes.
 
 ## 6. Get the Tautulli API key
@@ -66,7 +68,8 @@ The token is the part inside the quotes.
 In Tautulli: **Settings → Web Interface → API**. Tick **Enable API**, copy
 the **API key**, and save.
 
-Check it works (put your key in place of `KEY`):
+Check it works (put your key in place of `KEY`; prefix the command with a
+space if you don't want the key saved in shell history):
 
 ```bash
 curl -s "http://127.0.0.1:8181/api/v2?apikey=KEY&cmd=get_activity" | head -c 200; echo
@@ -85,13 +88,18 @@ sudo firewall-cmd --list-all
 
 If `32400/tcp` and `8181/tcp` aren't listed (and no `plex` service is),
 open them **to the Windows PC only**. Replace `PC-ADDRESS` with the PC's
-address (on Windows: `ipconfig`, the IPv4 address):
+address (on Windows: `ipconfig` for the LAN IPv4 address, or `tailscale ip -4`
+if you chose the Tailscale address in step 1):
 
 ```bash
 sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="PC-ADDRESS" port port="32400" protocol="tcp" accept'
 sudo firewall-cmd --permanent --add-rich-rule='rule family="ipv4" source address="PC-ADDRESS" port port="8181" protocol="tcp" accept'
 sudo firewall-cmd --reload
 ```
+
+If `--get-active-zones` showed your active interface (or `tailscale0`) in a
+zone other than the default, pass `--zone=<zone>` to both `--add-rich-rule`
+commands (and to `--remove-rich-rule` in step 10).
 
 This is only for development. Once the dashboard runs on the Fedora box it
 talks to Plex and Tautulli on `127.0.0.1`, and these rules can go (step 10).
@@ -118,10 +126,11 @@ TAUTULLI_URL=http://FEDORA:8181
 TAUTULLI_API_KEY=<key from step 6>
 ```
 
-Restart the dashboard (Ctrl+C, then `cargo run -p dash-server`). The startup
-line should say `plex=live · tautulli=live`, and the Plex cards lose their
-"sample" badge. A line starting `plex:` or `tautulli:` means a connection
-failed, and says why.
+Restart the dashboard from `D:\Projects\My-Dashboard` (Ctrl+C, then
+`cargo run -p dash-server`) so it picks up `dashboard.env` from the working
+directory. The startup line should say `plex=live · tautulli=live`, and the
+Plex cards lose their "sample" badge. A line starting `plex:` or `tautulli:`
+means a connection failed, and says why.
 
 The Tautulli webhook (instant updates) won't reach the PC. That's fine: the
 dashboard checks Tautulli every 15 seconds anyway. The webhook gets set up
@@ -129,7 +138,8 @@ when the dashboard moves to the Fedora box.
 
 ## 10. Later, when the dashboard moves to Fedora
 
-Remove the development firewall rules (same `PC-ADDRESS` as step 7):
+Remove the development firewall rules (same `PC-ADDRESS` and `--zone` if used
+in step 7):
 
 ```bash
 sudo firewall-cmd --permanent --remove-rich-rule='rule family="ipv4" source address="PC-ADDRESS" port port="32400" protocol="tcp" accept'
