@@ -25,7 +25,7 @@ impl AppState {
             generated_at: now,
             tz: cfg.tz.name().to_string(),
             host,
-            mail: sample::mail(),
+            mail: dash_core::mail::links(),
             agenda: dash_core::Agenda {
                 events: Vec::new(),
                 calendars: sample::calendar_infos(),

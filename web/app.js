@@ -65,20 +65,16 @@
 
   // ---- Sections ----------------------------------------------------------
   function renderMail(mail) {
-    var phone = isPhone(), total = 0;
+    var phone = isPhone();
     $('mail-list').innerHTML = mail.accounts.map(function (a) {
-      if (a.unread != null) total += a.unread;
       var href = phone && a.app_url ? a.app_url : a.web_url;
       return '<a class="mail-row" href="' + esc(href) + '"' + (inDesktopApp ? '' : ' target="_blank" rel="noopener"') + ' aria-label="Open ' + esc(a.name) + ' mail">' +
         '<span class="swatch" style="background:' + esc(a.color) + '"></span>' +
         '<span class="mail-name"><b>' + esc(a.name) + '</b><span class="muted small">' + esc(a.detail) + '</span></span>' +
-        '<span class="mail-count">' + (a.unread == null ? '–' : esc(a.unread)) + '</span>' +
         '<span class="btn" aria-hidden="true">Open</span>' +
         '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A3AEBD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
         '</a>';
     }).join('');
-    $('nav-mail').textContent = total || '';
-    $('mail-badge').innerHTML = badge(mail.meta);
   }
 
   function renderAgenda(agenda) {

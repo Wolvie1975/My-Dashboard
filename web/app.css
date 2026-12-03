@@ -104,7 +104,6 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
 .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .mail-name { flex: 1; min-width: 0; }
 .mail-name b { display: block; font-weight: 600; }
-.mail-count { font-family: var(--mono); font-size: 24px; font-weight: 700; }
 
 /* Agenda */
 .legend { display: flex; gap: 12px; }
@@ -172,7 +171,6 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
   .phone-only { display: inline; }
   .legend { display: none; }
   .mail-row { min-height: 48px; padding: 4px 0; }
-  .mail-count { font-size: 20px; }
   .mail-name .small { display: none; }
   .mail-row .btn { display: none; }
   .chev { display: block !important; }

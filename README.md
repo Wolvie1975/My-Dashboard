@@ -14,7 +14,7 @@ without opening your network.
 | Calendar (work + Google) | **Live** from private ICS links. Handles recurring events, skipped instances, moved instances, and Outlook's Windows time zone names. |
 | Plex server status + libraries | **Live** from Plex's local API |
 | Plex now playing + recently played | **Live** from Tautulli, with instant updates through a Tautulli webhook |
-| Mail unread counts | Sample data. Needs the Microsoft and Google sign-ins (next milestone). |
+| Mail | Shortcuts to Work (Office 365), Gmail and Proton. No unread counts, so no sign-ins. |
 | Nissan Leaf | Sample data. Needs the NissanConnect client (next milestone). |
 | Desktop webmail panel | Clicking a mail account opens its webmail in a docked window |
 | Phone | Responsive layout, installable to the home screen. Mail taps open the Outlook and Gmail apps. |

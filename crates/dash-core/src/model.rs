@@ -59,7 +59,6 @@ pub struct Snapshot {
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct Mail {
     pub accounts: Vec<MailAccount>,
-    pub meta: Meta,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -67,8 +66,6 @@ pub struct MailAccount {
     pub id: String,
     pub name: String,
     pub detail: String,
-    /// `None` when this account has no unread count (Proton on a free plan).
-    pub unread: Option<u32>,
     pub color: String,
     /// Webmail address, opened in a docked panel on desktop.
     pub web_url: String,

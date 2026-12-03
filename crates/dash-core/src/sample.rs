@@ -7,41 +7,6 @@ use chrono_tz::Tz;
 
 use crate::model::*;
 
-pub fn mail() -> Mail {
-    Mail {
-        accounts: vec![
-            MailAccount {
-                id: "work".into(),
-                name: "Work".into(),
-                detail: "Office 365".into(),
-                unread: Some(12),
-                color: "#4C8DFF".into(),
-                web_url: "https://outlook.office.com/mail/".into(),
-                app_url: Some("ms-outlook://".into()),
-            },
-            MailAccount {
-                id: "gmail".into(),
-                name: "Gmail".into(),
-                detail: "Personal".into(),
-                unread: Some(4),
-                color: "#F0A548".into(),
-                web_url: "https://mail.google.com/mail/u/0/#inbox".into(),
-                app_url: Some("googlegmail://".into()),
-            },
-            MailAccount {
-                id: "proton".into(),
-                name: "Proton".into(),
-                detail: "Web only, no count".into(),
-                unread: None,
-                color: "#8B7CF6".into(),
-                web_url: "https://mail.proton.me/u/0/inbox".into(),
-                app_url: None,
-            },
-        ],
-        meta: Meta::sample(),
-    }
-}
-
 fn at(tz: Tz, day: DateTime<Tz>, days: i64, h: u32, m: u32) -> DateTime<Utc> {
     let date = (day + Duration::days(days)).date_naive();
     tz.from_local_datetime(&date.and_time(NaiveTime::from_hms_opt(h, m, 0).unwrap()))
