@@ -7,10 +7,14 @@
   var snap = null;
   // Inside the Tauri desktop app, mail links navigate in place and the app
   // catches them to open the docked webmail panel.
-  var inDesktopApp = false;
+  // The app also passes its own version, shown beside the server's.
+  var inDesktopApp = false, appVersion = '';
   try {
-    if (new URLSearchParams(location.search).get('shell') === 'desktop') sessionStorage.setItem('dash:shell', 'desktop');
+    var params = new URLSearchParams(location.search);
+    if (params.get('shell') === 'desktop') sessionStorage.setItem('dash:shell', 'desktop');
+    if (/^[\w.+-]{1,32}$/.test(params.get('app_version') || '')) sessionStorage.setItem('dash:app_version', params.get('app_version'));
     inDesktopApp = sessionStorage.getItem('dash:shell') === 'desktop';
+    appVersion = inDesktopApp ? sessionStorage.getItem('dash:app_version') || '' : '';
   } catch (e) { /* ignore */ }
   var $ = function (id) { return document.getElementById(id); };
 
@@ -61,6 +65,7 @@
     $('clock').setAttribute('aria-label', hm + ' ' + ap);
     $('ampm').textContent = ap;
     $('date').textContent = fmt({ weekday: 'long', month: 'long', day: 'numeric' }).format(now);
+    if (saverOn) renderSaverClock();
   }
 
   // ---- Sections ----------------------------------------------------------
@@ -194,11 +199,14 @@
     var c = w.current, today = (w.daily || [])[0];
     $('weather-now').innerHTML = !c ? '<div class="empty">No weather yet.</div>' :
       '<div class="wx-now-top">' + wxIcon(c.icon, 56, c.summary) + '<span class="wx-temp">' + esc(deg(c.temp_f)) + '</span></div>' +
-      '<div class="wx-summary">' + esc(c.summary) + '</div>' +
-      '<div class="muted small">Feels like ' + esc(deg(c.feels_like_f)) +
-        (c.wind_mph != null ? ' · Wind ' + esc(Math.round(c.wind_mph)) + ' mph' : '') +
-        (c.humidity_pct != null ? ' · Humidity ' + esc(c.humidity_pct) + '%' : '') + '</div>' +
-      (today ? '<div class="muted small">High ' + esc(deg(today.high_f)) + ' · Low ' + esc(deg(today.low_f)) + '</div>' : '');
+      '<div class="wx-now-text">' +
+        '<div class="wx-summary">' + esc(c.summary) + '</div>' +
+        '<div class="muted small">Feels like ' + esc(deg(c.feels_like_f)) +
+          '<span class="wx-extra">' +
+            (c.wind_mph != null ? ' · Wind ' + esc(Math.round(c.wind_mph)) + ' mph' : '') +
+            (c.humidity_pct != null ? ' · Humidity ' + esc(c.humidity_pct) + '%' : '') + '</span></div>' +
+        (today ? '<div class="muted small">High ' + esc(deg(today.high_f)) + ' · Low ' + esc(deg(today.low_f)) + '</div>' : '') +
+      '</div>';
 
     $('weather-hours').innerHTML = (w.hourly || []).map(function (h, i) {
       var label = i === 0 ? 'Now' : fmt({ hour: 'numeric' }).format(new Date(h.at));
@@ -245,16 +253,59 @@
   }
   function chargeTarget() { return (snap && snap.charge && snap.charge.target_pct) || 85; }
 
-  // Pick the temperature band from the live outdoor temperature, until the
-  // band is changed by hand (a garaged car charges at the normal rate).
+  // Pick the temperature band from the live weather, until the band is
+  // changed by hand (a garaged car charges at the normal rate). With the
+  // battery % entered, it uses the coldest hour between plug-in and the stop
+  // time; before that, the current temperature.
   var chargeBandEdited = false;
+  function bandFor(t) { return t >= 32 ? 'normal' : t >= 15 ? 'cold' : 'deep'; }
+
+  // Minutes from now to the plug-in time typed as "HH:MM", by the server's
+  // rule: the most recent time within the last 8 hours, else the next one.
+  function plugOffset(at) {
+    var now = clockNow(), n = +now.slice(0, 2) * 60 + +now.slice(3, 5), a = +at.slice(0, 2) * 60 + +at.slice(3, 5);
+    var ago = ((n - a) % 1440 + 1440) % 1440;
+    return ago <= 480 ? -ago : 1440 - ago;
+  }
+
+  // The coldest temperature in a window of minutes from now: the current
+  // reading for any part up to now, then each forecast hour it overlaps.
+  function coldestIn(w, from, to) {
+    var now = Date.now(), best = null;
+    if (from <= 0) best = { t: w.current.temp_f, at: null };
+    (w.hourly || []).forEach(function (h) {
+      var start = (new Date(h.at).getTime() - now) / 60000;
+      if (start < to && start + 60 > from && (best === null || h.temp_f < best.t)) best = { t: h.temp_f, at: h.at };
+    });
+    return best;
+  }
+
   function autoBand() {
     var w = snap && snap.weather, hint = $('charge-band-hint');
-    var t = w && w.meta && w.meta.source === 'live' && w.current ? w.current.temp_f : null;
-    if (chargeBandEdited || t == null) { hint.hidden = true; return; }
-    $('charge-band').value = t >= 32 ? 'normal' : t >= 15 ? 'cold' : 'deep';
+    var live = w && w.meta && w.meta.source === 'live' && w.current;
+    if (chargeBandEdited || !live) { hint.hidden = true; return; }
+    var pct = parseInt($('charge-pct').value, 10), at = $('charge-at').value, target = chargeTarget();
+    var pick = { t: w.current.temp_f, at: null }, band = bandFor(pick.t), during = false;
+    if (!isNaN(pct) && pct >= 0 && pct < target && /^\d\d:\d\d$/.test(at)) {
+      // A colder band makes the charge longer, which can reach a colder
+      // hour; repeat until the band stops changing (at most twice).
+      var from = plugOffset(at);
+      band = 'normal';
+      for (var i = 0; i < 3; i++) {
+        var minutes = Math.ceil((target - pct) * BAND_TENTHS[band] / 10);
+        var c = coldestIn(w, from, from + minutes);
+        if (!c) break;
+        pick = c; during = true;
+        if (bandFor(c.t) === band) break;
+        band = bandFor(c.t);
+      }
+    }
+    $('charge-band').value = band;
+    var when = pick.at ? ' around ' + fmt({ hour: 'numeric' }).format(new Date(pick.at)) : during ? ' (now)' : '';
     hint.className = 'small band-hint';
-    hint.textContent = 'Picked from the current ' + Math.round(t) + '°F. Change it if the car is garaged.';
+    hint.textContent = (during ? 'Picked from the coldest hour while it charges: ' + Math.round(pick.t) + '°F' + when
+                               : 'Picked from the current ' + Math.round(pick.t) + '°F' + (isNaN(pct) ? '; enter the battery % to check the charging hours' : ''))
+      + '. Change it if the car is garaged.';
     hint.hidden = false;
   }
 
@@ -270,6 +321,19 @@
       }
     }
     $('charge-preview').textContent = out;
+  }
+
+  // Where a charge stands now: 'before' plug-in, 'charging' (with the %
+  // estimated from the rate, since the car doesn't report it), or 'done'.
+  function chargeNow(charge, s) {
+    var now = Date.now(), plug = new Date(s.plugged_in_at).getTime(), stop = new Date(s.stop_at).getTime();
+    var target = charge.target_pct;
+    if (now < plug) return { phase: 'before', pct: s.start_pct, plug: plug, stop: stop, target: target };
+    if (now < stop) {
+      return { phase: 'charging', plug: plug, stop: stop, target: target, left: Math.ceil((stop - now) / 60000),
+        pct: Math.min(target, Math.floor(s.start_pct + (now - plug) / 60000 / s.minutes_per_pct)) };
+    }
+    return { phase: 'done', pct: target, plug: plug, stop: stop, target: target };
   }
 
   function renderCharge(charge) {
@@ -288,17 +352,12 @@
     }
     $('charge-actions').hidden = replugOpen;
 
-    var now = Date.now(), plug = new Date(s.plugged_in_at).getTime(), stop = new Date(s.stop_at).getTime();
-    var target = charge.target_pct, pct, status;
-    if (now < plug) {
-      pct = s.start_pct;
-      status = '<div class="muted">Plug in at ' + esc(time12(new Date(plug))) + '</div>';
-    } else if (now < stop) {
-      // An estimate from the rate: the car doesn't report its charge any more.
-      pct = Math.min(target, Math.floor(s.start_pct + (now - plug) / 60000 / s.minutes_per_pct));
-      status = '<div class="charging">' + BOLT + 'Charging · ' + esc(duration(Math.ceil((stop - now) / 60000))) + ' left</div>';
+    var c = chargeNow(charge, s), stop = c.stop, target = c.target, pct = c.pct, status;
+    if (c.phase === 'before') {
+      status = '<div class="muted">Plug in at ' + esc(time12(new Date(c.plug))) + '</div>';
+    } else if (c.phase === 'charging') {
+      status = '<div class="charging">' + BOLT + 'Charging · ' + esc(duration(c.left)) + ' left</div>';
     } else {
-      pct = target;
       status = '<div class="stop-now">Turn off the charger now</div>';
     }
     var reminder = !charge.reminders ? '<span class="muted">No reminder: Google Calendar isn’t set up.</span>'
@@ -306,7 +365,7 @@
       : s.event_id ? '<span class="muted">Reminder set in Google Calendar.</span>'
       : '';
     var circ = 326.7, dash = (circ * pct / 100).toFixed(1);
-    var label = (now >= plug && now < stop ? '≈' : '') + pct + '%';
+    var label = (c.phase === 'charging' ? '≈' : '') + pct + '%';
     $('charge-session').innerHTML =
       '<div class="charge-main">' +
         '<svg class="charge-ring" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="Battery about ' + esc(pct) + ' percent">' +
@@ -368,12 +427,16 @@
   function render() {
     if (!snap) return;
     $('host-name').textContent = snap.host;
+    var version = snap.version ? (appVersion ? 'Server v' + snap.version + ' · App v' + appVersion : 'v' + snap.version) : '';
+    $('version').textContent = version;
+    $('version-phone').textContent = version ? 'Dashboard ' + version : '';
     renderMail(snap.mail);
     renderAgenda(snap.agenda);
     renderWeather(snap.weather);
     renderCharge(snap.charge);
     renderPlex(snap.plex);
     $('synced').textContent = 'Overview · updated ' + ago(snap.generated_at);
+    renderSaver();
     tick();
   }
 
@@ -444,9 +507,9 @@
       .catch(function () { /* offline: redraw from what we have */ })
       .then(function () { render(); btn.disabled = false; });
   });
-  $('charge-pct').addEventListener('input', chargePreview);
+  $('charge-pct').addEventListener('input', function () { autoBand(); chargePreview(); });
   $('charge-band').addEventListener('change', function () { chargeBandEdited = true; $('charge-band-hint').hidden = true; chargePreview(); });
-  $('charge-at').addEventListener('input', function () { chargeAtEdited = true; chargePreview(); });
+  $('charge-at').addEventListener('input', function () { chargeAtEdited = true; autoBand(); chargePreview(); });
   $('charge-replug-open').addEventListener('click', function () { showReplug(true); });
   $('charge-replug-close').addEventListener('click', function () { showReplug(false); });
   $('charge-replug').addEventListener('submit', function (e) {
@@ -466,10 +529,149 @@
   });
   window.matchMedia('(max-width: 760px)').addEventListener('change', render);
 
+  // Phones fold the 5-day forecast away to keep the weather card short; the
+  // choice is remembered. Wider screens always show it (the button is hidden).
+  function showDays(open) {
+    document.querySelector('.wx').classList.toggle('days-open', open);
+    $('weather-days-toggle').setAttribute('aria-expanded', String(open));
+    $('weather-days-toggle').textContent = open ? 'Hide 5-day forecast' : '5-day forecast';
+    try { localStorage.setItem('dash:wx-days', open ? '1' : '0'); } catch (e) { /* ignore */ }
+  }
+  $('weather-days-toggle').addEventListener('click', function () {
+    showDays(!document.querySelector('.wx').classList.contains('days-open'));
+  });
+  try { if (localStorage.getItem('dash:wx-days') === '1') showDays(true); } catch (e) { /* ignore */ }
+
+  // ---- Screensaver -------------------------------------------------------
+  // The time, the weather and, while a charge is set, its status. Comes on
+  // after SAVER_IDLE_MS with no input, or from the button; a tap, click, key
+  // or a real mouse move brings the dashboard back.
+  var SAVER_IDLE_MS = 5 * 60 * 1000;
+  var saverOn = false, saverSince = 0, saverMoved = 0, saverLastPt = null, saverLock = null, saverFull = false;
+  var lastInput = Date.now();
+
+  function renderSaverClock() {
+    var now = new Date();
+    var parts = fmt({ hour: 'numeric', minute: '2-digit' }).formatToParts(now);
+    $('saver-time').textContent = parts.filter(function (p) { return p.type === 'hour' || p.type === 'minute' || p.value === ':'; })
+      .map(function (p) { return p.value; }).join('');
+    $('saver-ampm').textContent = (parts.find(function (p) { return p.type === 'dayPeriod'; }) || {}).value || '';
+    $('saver-date').textContent = fmt({ weekday: 'long', month: 'long', day: 'numeric' }).format(now);
+  }
+
+  function renderSaver() {
+    if (!saverOn) return;
+    renderSaverClock();
+    var w = snap && snap.weather, c = w && w.current, today = w && (w.daily || [])[0];
+    $('saver-wx').innerHTML = !c ? '' :
+      wxIcon(c.icon, 88, c.summary) +
+      '<span class="saver-temp">' + esc(deg(c.temp_f)) + '</span>' +
+      '<div class="saver-wx-text"><span class="saver-wx-sum">' + esc(c.summary) + '</span>' +
+        '<span class="saver-wx-sub">Feels like ' + esc(deg(c.feels_like_f)) +
+          (today ? ' · H ' + esc(deg(today.high_f)) + ' L ' + esc(deg(today.low_f)) : '') + '</span>' +
+        '<span class="saver-wx-sub">' + esc(w.meta.source === 'live' && w.place ? w.place.name : 'Sample weather') + '</span></div>';
+    // The next five hours after this one.
+    $('saver-hours').innerHTML = ((w && w.hourly) || []).slice(1, 6).map(function (h) {
+      return '<div class="saver-hour"><span class="t">' + esc(fmt({ hour: 'numeric' }).format(new Date(h.at))) + '</span>' +
+        wxIcon(h.icon, 26, h.summary) + '<span>' + esc(deg(h.temp_f)) + '</span>' +
+        '<span class="pop">' + (h.precip_pct >= 20 ? esc(h.precip_pct) + '%' : '') + '</span></div>';
+    }).join('');
+    var a = w && (w.alerts || [])[0];
+    $('saver-alert').className = 'saver-alert' + (a && (a.severity === 'Extreme' || a.severity === 'Severe') ? ' severe' : '');
+    $('saver-alert').textContent = a ? '⚠ ' + a.event + (a.ends ? ' until ' + time12(new Date(a.ends)) : '') : '';
+
+    var charge = snap && snap.charge, s = charge && charge.session, box = $('saver-charge');
+    box.hidden = !s;
+    if (!s) { box.innerHTML = ''; return; }
+    var st = chargeNow(charge, s);
+    if (st.phase === 'done') {
+      box.innerHTML = '<div class="saver-stop">' + BOLT + ' Turn off the charger now</div>' +
+        '<div class="saver-charge-sub">Reached ' + esc(st.target) + '% at ' + esc(time12(new Date(st.stop))) + '</div>';
+      return;
+    }
+    var head = st.phase === 'charging'
+      ? '<span>' + BOLT + ' Charging · ' + esc(duration(st.left)) + ' left</span><b>≈' + esc(st.pct) + '%</b>'
+      : '<span>Plug in at ' + esc(time12(new Date(st.plug))) + '</span><b>' + esc(st.pct) + '%</b>';
+    box.innerHTML = '<div class="saver-charge-head">' + head + '</div>' +
+      '<div class="saver-batt" role="img" aria-label="Battery about ' + esc(st.pct) + ' percent"><div style="width:' + esc(st.pct) + '%"></div></div>' +
+      '<div class="saver-charge-sub">Stop at ' + esc(time12(new Date(st.stop))) + ' · ' + esc(s.start_pct) + '% → ' + esc(st.target) + '%</div>';
+  }
+
+  // Shift the content a little so nothing stays on the same pixels.
+  function saverDrift() {
+    var dx = Math.round((Math.random() * 2 - 1) * Math.min(60, innerWidth * 0.05));
+    var dy = Math.round((Math.random() * 2 - 1) * Math.min(60, innerHeight * 0.05));
+    $('saver-inner').style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  }
+
+  function openSaver(byHand) {
+    if (saverOn) return;
+    saverOn = true; saverSince = Date.now(); saverMoved = 0; saverLastPt = null;
+    $('saver').hidden = false;
+    document.documentElement.classList.add('saver-open');
+    renderSaver();
+    saverDrift();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    // Turned on by hand, it's meant to stay up (a spare screen, a bedside
+    // phone): keep the screen awake and go full screen where allowed.
+    if (byHand) {
+      if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { saverLock = l; }).catch(function () {});
+      var el = document.documentElement;
+      if (el.requestFullscreen && !document.fullscreenElement) {
+        el.requestFullscreen().then(function () { saverFull = true; }).catch(function () {});
+      }
+    }
+  }
+
+  function closeSaver() {
+    if (!saverOn) return;
+    saverOn = false;
+    $('saver').hidden = true;
+    document.documentElement.classList.remove('saver-open');
+    lastInput = Date.now();
+    if (saverLock) { saverLock.release().catch(function () {}); saverLock = null; }
+    if (saverFull && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    saverFull = false;
+  }
+
+  // Input while the screensaver is up closes it and goes no further, so the
+  // tap or key that wakes the dashboard doesn't also press something on it.
+  // The first moment after it opens is ignored (the click that opened it).
+  function saverInput(e) {
+    if (!saverOn) { lastInput = Date.now(); return; }
+    if (Date.now() - saverSince < 800) return;
+    if (e.type === 'pointermove') {
+      if (e.pointerType !== 'mouse') return;
+      if (saverLastPt) saverMoved += Math.abs(e.clientX - saverLastPt.x) + Math.abs(e.clientY - saverLastPt.y);
+      saverLastPt = { x: e.clientX, y: e.clientY };
+      if (saverMoved > 40) closeSaver();
+      return;
+    }
+    if (e.type === 'keydown') { e.preventDefault(); e.stopPropagation(); closeSaver(); }
+  }
+  ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (type) {
+    window.addEventListener(type, saverInput, { capture: true, passive: type !== 'keydown' });
+  });
+  // A tap or click lands on the screensaver itself, which closes on click.
+  $('saver').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (Date.now() - saverSince >= 300) closeSaver(); });
+  $('saver-open').addEventListener('click', function () { openSaver(true); });
+  // The wake lock is dropped when the page is hidden; take it again on return.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    lastInput = Date.now();
+    if (saverOn && saverLock && saverLock.released && navigator.wakeLock) {
+      navigator.wakeLock.request('screen').then(function (l) { saverLock = l; }).catch(function () {});
+    }
+  });
+  setInterval(function () {
+    if (!saverOn && snap && !document.hidden && Date.now() - lastInput >= SAVER_IDLE_MS) openSaver(false);
+  }, 5000);
+  setInterval(function () { if (saverOn) saverDrift(); }, 60000);
+
   tick();
   setInterval(tick, 1000);
   setInterval(render, 60000); // keep "x min ago" and past events current
-  setInterval(function () { if (snap) renderCharge(snap.charge); }, 10000); // charging countdown
+  setInterval(function () { if (snap) { renderCharge(snap.charge); renderSaver(); } }, 10000); // charging countdown
   connect();
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

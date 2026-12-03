@@ -31,6 +31,7 @@ impl AppState {
         let calendar = Calendar::load(http.clone(), cfg.google.as_ref(), cfg.tz.name());
         let snapshot = Snapshot {
             generated_at: now,
+            version: env!("CARGO_PKG_VERSION").to_string(),
             tz: cfg.tz.name().to_string(),
             host,
             mail: dash_core::mail::links(),

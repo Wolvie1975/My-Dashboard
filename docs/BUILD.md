@@ -51,10 +51,10 @@ progress).
 
 ## 2. Toolchains
 
-| Part | Windows (dev) | Fedora (host) |
-| --- | --- | --- |
-| Rust workspace | rustup, stable MSVC toolchain; VS Build Tools with "Desktop development with C++" | rustup stable; `sudo dnf install gcc` |
-| Tauri desktop | the above + WebView2 (built into Windows 10/11); `cargo install tauri-cli --version "^2"` | `sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel` and `sudo dnf group install c-development`; same `cargo install tauri-cli` |
+| Part | Windows (dev) | Fedora (host) | Ubuntu (app only) |
+| --- | --- | --- | --- |
+| Rust workspace | rustup, stable MSVC toolchain; VS Build Tools with "Desktop development with C++" | rustup stable; `sudo dnf install gcc` | not needed |
+| Tauri desktop | the above + WebView2 (built into Windows 10/11); `cargo install tauri-cli --version "^2"` | `sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel libxdo-devel` and `sudo dnf group install c-development`; same `cargo install tauri-cli` | `sudo apt install build-essential curl wget file libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`; rustup; same `cargo install tauri-cli` |
 
 The Rust server uses rustls, so it needs no OpenSSL. Only the Tauri build on
 Linux does.
@@ -98,17 +98,28 @@ Built separately from the workspace:
 
 ```sh
 cd desktop
-cargo tauri dev                            # window pointed at http://127.0.0.1:8080
+cargo run                                  # window pointed at http://127.0.0.1:8080
 cargo tauri build                          # Windows: .msi + NSIS .exe
-cargo tauri build --bundles rpm            # Fedora: .rpm (or deb on Ubuntu)
+cargo tauri build --bundles rpm            # Fedora: .rpm
+cargo tauri build --bundles deb            # Ubuntu: .deb
 ```
+
+Each installer is built on its own system; see `docs/desktop-builds.md` for
+the full steps, and for building the Fedora address in with `DASHBOARD_HOST`.
 
 Installers land in `desktop/target/release/bundle/`. The window loads its
 host from, in order: `DASHBOARD_URL`, then `settings.json` in the app config
 folder (`%APPDATA%\dev.personal.dashboard\` on Windows,
 `~/.config/dev.personal.dashboard/` on Linux) as
-`{"host": "https://<fedora-name>.<tailnet>.ts.net"}`, then
-`http://127.0.0.1:8080`.
+`{"host": "https://<fedora-name>.<tailnet>.ts.net"}`, then the
+`DASHBOARD_HOST` it was built with, then `http://127.0.0.1:8080`.
+
+### Versions
+
+Server and app are both 1.0.0. The server's version is in the root
+`Cargo.toml` (`[workspace.package]`), the app's in `desktop/Cargo.toml`
+(the installers take it from there). The page shows them, the app's title bar
+shows its own, and `dashboard --version` prints the server's.
 
 ## 4. Deploy to the Fedora host
 
@@ -146,11 +157,12 @@ the service. The `GOOGLE_*` settings in `dashboard.env` must match.
 
 ### Desktop app on each machine
 
-- **Windows:** run the `.msi` from `cargo tauri build`, then set the host in
-  `settings.json` as above.
-- **Fedora/Ubuntu:** `sudo dnf install ./desktop/target/release/bundle/rpm/*.rpm`
-  (or the `.deb` on Ubuntu). On the Fedora host itself, the default
-  `http://127.0.0.1:8080` already works.
+Build with `DASHBOARD_HOST` set to the tailnet address and the installers
+need no settings file. Steps for each system are in `docs/desktop-builds.md`:
+
+- **Windows:** the `.msi` or `-setup.exe`, built on the PC.
+- **Fedora:** `sudo dnf install ./desktop/target/release/bundle/rpm/*.rpm`, built on the Fedora host.
+- **Ubuntu:** `sudo apt install ./desktop/target/release/bundle/deb/*.deb`, built on Ubuntu (or Ubuntu in WSL).
 
 ### Phone
 

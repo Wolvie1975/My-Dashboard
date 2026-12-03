@@ -6,7 +6,7 @@ members = ["crates/dash-core", "crates/dash-server"]
 exclude = ["desktop"]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 license = "MIT"
 

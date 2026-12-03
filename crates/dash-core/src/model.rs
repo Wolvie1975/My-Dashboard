@@ -47,6 +47,8 @@ impl Meta {
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct Snapshot {
     pub generated_at: DateTime<Utc>,
+    /// The dashboard server's version, e.g. "1.0.0".
+    pub version: String,
     /// IANA time zone the host runs in, used by clients to label times.
     pub tz: String,
     pub host: String,

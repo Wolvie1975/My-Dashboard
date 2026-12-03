@@ -32,6 +32,7 @@
     <div class="host-card">
       <div class="host-name"><span class="dot" id="conn-dot"></span><span id="host-name">dashboard host</span></div>
       <div class="muted small" id="conn-text">Connecting…</div>
+      <div class="muted small version" id="version"></div>
     </div>
   </nav>
 
@@ -44,7 +45,10 @@
           <h1 class="date" id="date"></h1>
         </div>
       </div>
-      <div class="muted small top-meta"><span class="phone-only conn-inline"><span class="dot" id="conn-dot-2"></span> </span><span id="synced">Overview</span></div>
+      <div class="muted small top-meta"><span class="phone-only conn-inline"><span class="dot" id="conn-dot-2"></span> </span><span id="synced">Overview</span>
+        <button type="button" class="btn saver-btn" id="saver-open" title="Show the screensaver: clock, weather and charging">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          Screensaver</button></div>
     </header>
 
     <div class="grid">
@@ -57,6 +61,7 @@
         <div class="wx">
           <div class="wx-now" id="weather-now"></div>
           <div class="wx-hours" id="weather-hours" aria-label="Next 8 hours"></div>
+          <button type="button" class="btn wx-days-toggle" id="weather-days-toggle" aria-controls="weather-days" aria-expanded="false">5-day forecast</button>
           <div class="wx-days" id="weather-days" aria-label="Next 5 days"></div>
         </div>
       </section>
@@ -134,7 +139,23 @@
         <div class="table-scroll"><div id="history"></div></div>
       </section>
     </div>
+    <footer class="muted small version phone-only" id="version-phone"></footer>
   </main>
+</div>
+
+<!-- Screensaver: the time, the weather and, while a charge is set, the
+     charging status. Comes on after a few idle minutes or from the button;
+     any tap, click or key brings the dashboard back. -->
+<div class="saver" id="saver" hidden role="dialog" aria-modal="true" aria-label="Screensaver. Tap or press any key to return.">
+  <div class="saver-inner" id="saver-inner">
+    <div class="saver-clock"><span id="saver-time">--:--</span><span class="saver-ampm" id="saver-ampm"></span></div>
+    <div class="saver-date" id="saver-date"></div>
+    <div class="saver-wx" id="saver-wx"></div>
+    <div class="saver-hours" id="saver-hours"></div>
+    <div class="saver-alert" id="saver-alert"></div>
+    <div class="saver-charge" id="saver-charge" hidden></div>
+  </div>
+  <div class="saver-hint">Tap or press any key to return</div>
 </div>
 
 <nav class="tabbar" aria-label="Sections">
