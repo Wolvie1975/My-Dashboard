@@ -16,7 +16,7 @@ pub fn spawn_all(state: Arc<AppState>) {
     tokio::spawn(calendars(state.clone()));
     tokio::spawn(plex_server(state.clone()));
     tokio::spawn(plex_activity(state.clone()));
-    tokio::spawn(leaf(state));
+    tokio::spawn(crate::charge::clear_when_done(state));
 }
 
 fn err_meta(prev: &Meta, err: &anyhow::Error) -> Meta {
@@ -174,19 +174,5 @@ async fn plex_activity(state: Arc<AppState>) {
         }
         // Check again in 15 seconds, or right away when the webhook fires.
         let _ = timeout(Duration::from_secs(15), state.plex_kick.notified()).await;
-    }
-}
-
-/// The Leaf is sample data in the POC. The real NissanConnect client plugs in here.
-async fn leaf(state: Arc<AppState>) {
-    loop {
-        state.leaf_kick.notified().await;
-        let now = Utc::now();
-        state
-            .update(|s| {
-                s.leaf.reading_at = Some(now);
-                s.leaf.meta = Meta::sample();
-            })
-            .await;
     }
 }

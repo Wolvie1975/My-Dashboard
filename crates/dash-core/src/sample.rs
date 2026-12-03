@@ -98,18 +98,6 @@ pub fn calendar_events(calendar_id: &str, tz: Tz, now: DateTime<Utc>) -> Vec<Eve
     }
 }
 
-pub fn leaf(now: DateTime<Utc>) -> Leaf {
-    Leaf {
-        percent: Some(78),
-        range_mi: Some(117),
-        plugged_in: true,
-        charging: true,
-        full_at: Some(now + Duration::minutes(115)),
-        reading_at: Some(now - Duration::minutes(12)),
-        meta: Meta::sample(),
-    }
-}
-
 pub fn plex_server() -> PlexServer {
     PlexServer {
         online: true,

@@ -1,8 +1,10 @@
 use chrono::Utc;
+use dash_core::charge::Charge;
 use dash_core::{sample, Snapshot};
-use tokio::sync::{broadcast, Notify, RwLock};
+use tokio::sync::{broadcast, Mutex, Notify, RwLock};
 
 use crate::config::Config;
+use crate::google::Calendar;
 
 /// Everything the server shares between its pollers and request handlers.
 pub struct AppState {
@@ -12,7 +14,10 @@ pub struct AppState {
     changed: broadcast::Sender<()>,
     /// Woken by the Tautulli webhook so playback changes show up at once.
     pub plex_kick: Notify,
-    pub leaf_kick: Notify,
+    /// Google Calendar, when set up and signed in: charging reminders.
+    pub calendar: Option<Calendar>,
+    /// Serializes changes to the charging session and its reminder.
+    pub charge_lock: Mutex<()>,
 }
 
 impl AppState {
@@ -21,6 +26,11 @@ impl AppState {
         let host = std::env::var("HOSTNAME")
             .or_else(|_| std::env::var("COMPUTERNAME"))
             .unwrap_or_else(|_| "dashboard host".into());
+        let http = reqwest::Client::builder()
+            .user_agent("personal-dashboard/0.1")
+            .timeout(std::time::Duration::from_secs(20))
+            .build()?;
+        let calendar = Calendar::load(http.clone(), cfg.google.as_ref(), cfg.tz.name());
         let snapshot = Snapshot {
             generated_at: now,
             tz: cfg.tz.name().to_string(),
@@ -31,20 +41,18 @@ impl AppState {
                 calendars: sample::calendar_infos(),
                 meta: Default::default(),
             },
-            leaf: sample::leaf(now),
+            charge: Charge::new(calendar.is_some(), crate::charge::load_session()),
             plex: Default::default(),
         };
         let (changed, _) = broadcast::channel(16);
         Ok(AppState {
-            http: reqwest::Client::builder()
-                .user_agent("personal-dashboard/0.1")
-                .timeout(std::time::Duration::from_secs(20))
-                .build()?,
+            http,
             cfg,
             snapshot: RwLock::new(snapshot),
             changed,
             plex_kick: Notify::new(),
-            leaf_kick: Notify::new(),
+            calendar,
+            charge_lock: Mutex::new(()),
         })
     }
 

@@ -15,7 +15,7 @@ without opening your network.
 | Plex server status + libraries | **Live** from Plex's local API |
 | Plex now playing + recently played | **Live** from Tautulli, with instant updates through a Tautulli webhook |
 | Mail | Shortcuts to Work (Office 365), Gmail and Proton. No unread counts, so no sign-ins. |
-| Nissan Leaf | Sample data. Needs the NissanConnect client (next milestone). |
+| Leaf charging | Enter the battery level and plug-in time; it works out when to stop at 85% (rates from the charging guide, high end in the cold), estimates the charge while it runs, and clears itself 30 minutes after the stop time. With Google set up, it adds a "Turn off car charger" event to Google Calendar at the stop time. NissanConnect no longer reports this car's battery. |
 | Desktop webmail panel | Clicking a mail account opens its webmail in a docked window |
 | Phone | Responsive layout, installable to the home screen. Mail taps open the Outlook and Gmail apps. |
 
@@ -25,7 +25,7 @@ If a live source fails, its last good data stays on screen with a warning.
 ## Layout
 
 ```
-crates/dash-core     data model, ICS and Plex/Tautulli readers, sample data (with tests)
+crates/dash-core     data model, ICS and Plex/Tautulli readers, charge math, sample data (with tests)
 crates/dash-server   the host: JSON API, WebSocket live updates, serves the web UI
 web/                 the UI: plain HTML/CSS/JS, no build step
 desktop/             Tauri v2 desktop window (built separately)
@@ -46,6 +46,13 @@ cargo test -p dash-core           # parser tests
 To see real data, copy `dashboard.env.example` to `dashboard.env` and fill in
 what you have. To edit the UI without rebuilding, set `DASH_WEB_DIR=web`
 and refresh the browser.
+
+For charging reminders, set up a Google client as described in
+`dashboard.env.example`, then sign in once:
+
+```powershell
+cargo run -p dash-server -- google-login    # saves google-token.json
+```
 
 The desktop window (needs WebView2, which comes with Windows 10 and 11):
 
@@ -80,12 +87,16 @@ and use "Add to Home Screen".
 - Set `DASH_ALLOWED_USERS` to your Tailscale login to refuse anyone else on your tailnet.
   Requests from tagged Tailscale devices carry no login and are let through, as are local requests.
 - `dashboard.env` holds tokens: keep it out of git (it's in `.gitignore`) and `chmod 600` it on Fedora.
+  The same goes for `google-token.json`, which can create and change events in your Google Calendar.
+- The charging endpoints only accept JSON, so a web form on another site can't post to them.
 - The webmail windows in the desktop app get no app permissions.
 
 ## API
 
 - `GET /api/snapshot`: everything on the dashboard as JSON
 - `GET /api/ws`: the same snapshot, pushed on every change
-- `POST /api/leaf/refresh`: ask for a fresh Leaf reading
+- `POST /api/charge`: start a charge, `{"start_pct": 57, "band": "normal|cold|deep", "plugged_in_at": "21:00"}`
+- `POST /api/charge/plugged-in`: plugged in at a different time, `{"plugged_in_at": "21:11"}`; the stop time moves
+- `DELETE /api/charge`: cancel the charge and delete its reminder
 - `POST /api/hooks/tautulli`: Tautulli webhook, refreshes Plex at once
 - `GET /healthz`

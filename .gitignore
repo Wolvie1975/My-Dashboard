@@ -2,3 +2,5 @@
 /desktop/target
 /desktop/gen
 dashboard.env
+google-token.json
+charge-session.json

@@ -2,13 +2,20 @@
 //! developing) and open http://127.0.0.1:8080. Expose it to your tailnet with
 //! `tailscale serve --bg 8080`.
 
+//!
+//! `dashboard google-login` signs in to Google once for the charging
+//! reminders (see dashboard.env.example).
+
+mod charge;
 mod config;
+mod google;
 mod pollers;
 mod state;
 mod web;
 
 use std::sync::Arc;
 
+use anyhow::Context;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -21,6 +28,19 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let cfg = config::Config::from_env()?;
+
+    match std::env::args().nth(1).as_deref() {
+        None => {}
+        Some("google-login") => {
+            let google = cfg
+                .google
+                .as_ref()
+                .context("set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in dashboard.env first")?;
+            return google::login(&reqwest::Client::new(), google).await;
+        }
+        Some(other) => anyhow::bail!("unknown command {other:?}; the only one is google-login"),
+    }
+
     tracing::info!(
         "calendars: work={}, google={} · plex={} · tautulli={} · tz={}",
         on(cfg.cal_work_ics.is_some()),
@@ -31,6 +51,14 @@ async fn main() -> anyhow::Result<()> {
     );
     let bind = cfg.bind;
     let state = Arc::new(state::AppState::new(cfg)?);
+    tracing::info!(
+        "charging reminders: {}",
+        if state.calendar.is_some() {
+            "Google Calendar"
+        } else {
+            "off"
+        }
+    );
     pollers::spawn_all(state.clone());
 
     let listener = tokio::net::TcpListener::bind(bind).await?;

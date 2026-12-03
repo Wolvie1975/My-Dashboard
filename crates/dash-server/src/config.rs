@@ -19,6 +19,8 @@ pub struct Config {
     pub plex_token: Option<String>,
     pub tautulli_url: Option<String>,
     pub tautulli_api_key: Option<String>,
+    /// Google OAuth client for the charging reminders. `None` = no reminders.
+    pub google: Option<crate::google::GoogleConfig>,
     /// Serve the web UI from this folder instead of the copy built into the binary (for UI work).
     pub web_dir: Option<String>,
 }
@@ -81,6 +83,14 @@ impl Config {
             plex_token: var("PLEX_TOKEN"),
             tautulli_url: var("TAUTULLI_URL"),
             tautulli_api_key: var("TAUTULLI_API_KEY"),
+            google: match (var("GOOGLE_CLIENT_ID"), var("GOOGLE_CLIENT_SECRET")) {
+                (Some(client_id), Some(client_secret)) => Some(crate::google::GoogleConfig {
+                    client_id,
+                    client_secret,
+                    calendar_id: var("GOOGLE_CALENDAR_ID").unwrap_or_else(|| "primary".into()),
+                }),
+                _ => None,
+            },
             web_dir: var("DASH_WEB_DIR"),
         })
     }

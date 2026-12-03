@@ -52,7 +52,7 @@ pub struct Snapshot {
     pub host: String,
     pub mail: Mail,
     pub agenda: Agenda,
-    pub leaf: Leaf,
+    pub charge: crate::charge::Charge,
     pub plex: Plex,
 }
 
@@ -97,18 +97,6 @@ pub struct Event {
     pub end: DateTime<Utc>,
     pub all_day: bool,
     pub location: Option<String>,
-}
-
-#[derive(Serialize, Clone, Debug, Default)]
-pub struct Leaf {
-    pub percent: Option<u8>,
-    pub range_mi: Option<u16>,
-    pub plugged_in: bool,
-    pub charging: bool,
-    pub full_at: Option<DateTime<Utc>>,
-    /// When the car itself reported this reading (can be older than `meta.updated_at`).
-    pub reading_at: Option<DateTime<Utc>>,
-    pub meta: Meta,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]

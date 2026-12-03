@@ -15,8 +15,9 @@ my-dashboard/
 ├── Cargo.toml              Rust workspace: dash-core + dash-server (desktop/ is excluded)
 ├── Cargo.lock
 ├── crates/
-│   ├── dash-core/          data model, ICS + Plex/Tautulli readers, sample data, unit tests
-│   └── dash-server/        axum host, binary `dashboard`: JSON API, WebSocket, serves web/
+│   ├── dash-core/          data model, ICS + Plex/Tautulli readers, charge math, sample data, unit tests
+│   └── dash-server/        axum host, binary `dashboard`: JSON API, WebSocket, serves web/,
+│                           Google Calendar reminders (`dashboard google-login`)
 ├── web/                    the dashboard UI: plain HTML/CSS/JS, no build step,
 │                           compiled into the `dashboard` binary with include_str!
 ├── desktop/                Tauri v2 window, its own Cargo project and Cargo.lock
@@ -34,7 +35,9 @@ my-dashboard/
 ```
 
 Build outputs, all git-ignored: `target/` (workspace), `desktop/target/` and
-`desktop/gen/`.
+`desktop/gen/`. Also git-ignored, written next to `dashboard.env` at run time:
+`google-token.json` (Google sign-in) and `charge-session.json` (the charge in
+progress).
 
 ### Where new code goes
 
@@ -139,6 +142,11 @@ Start, Stop, Pause and Resume.
 
 Set `DASH_ALLOWED_USERS` in `dashboard.env` to your Tailscale login so nobody
 else on the tailnet gets in.
+
+Charging reminders: the Fedora box has no browser for the Google sign-in, so
+sign in on Windows (`cargo run -p dash-server -- google-login`) and copy the
+token across: `install -m 600 google-token.json ~/dashboard/`, then restart
+the service. The `GOOGLE_*` settings in `dashboard.env` must match.
 
 ### Desktop app on each machine
 

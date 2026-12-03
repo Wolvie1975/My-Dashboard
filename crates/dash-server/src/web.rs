@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 
+use crate::charge;
 use crate::state::AppState;
 
 pub fn router(state: Arc<AppState>) -> Router {
@@ -18,7 +19,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route("/api/snapshot", get(snapshot))
         .route("/api/ws", get(ws))
-        .route("/api/leaf/refresh", post(leaf_refresh))
+        .route("/api/charge", post(charge_start).delete(charge_cancel))
+        .route("/api/charge/plugged-in", post(charge_replug))
         .route("/api/hooks/tautulli", post(tautulli_hook))
         .route("/healthz", get(|| async { "ok" }))
         .route("/{file}", get(asset))
@@ -58,9 +60,34 @@ async fn snapshot(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     Json(state.snapshot().await)
 }
 
-async fn leaf_refresh(State(state): State<Arc<AppState>>) -> StatusCode {
-    state.leaf_kick.notify_one();
-    StatusCode::ACCEPTED
+// The charging endpoints take JSON only, so a plain HTML form on another
+// site can't post to them. The new state reaches every screen over the
+// WebSocket; the response only says whether it worked.
+
+fn charge_reply(result: Result<(), String>) -> Response {
+    match result {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(msg) => (StatusCode::BAD_REQUEST, msg).into_response(),
+    }
+}
+
+async fn charge_start(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<charge::StartRequest>,
+) -> Response {
+    charge_reply(charge::start(&state, req).await)
+}
+
+async fn charge_replug(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<charge::ReplugRequest>,
+) -> Response {
+    charge_reply(charge::replug(&state, req).await)
+}
+
+async fn charge_cancel(State(state): State<Arc<AppState>>) -> StatusCode {
+    charge::cancel(&state).await;
+    StatusCode::NO_CONTENT
 }
 
 async fn tautulli_hook(State(state): State<Arc<AppState>>) -> StatusCode {

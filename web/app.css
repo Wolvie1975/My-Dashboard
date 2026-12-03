@@ -17,6 +17,7 @@
   --mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { scroll-behavior: smooth; }
 body {
   margin: 0;
@@ -70,14 +71,14 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-areas:
     "mail agenda agenda"
-    "leaf agenda agenda"
+    "charge agenda agenda"
     "playing playing server"
     "history history history";
   align-items: start;
 }
 .area-mail { grid-area: mail; }
 .area-agenda { grid-area: agenda; align-self: stretch; }
-.area-leaf { grid-area: leaf; }
+.area-charge { grid-area: charge; }
 .area-playing { grid-area: playing; align-self: stretch; }
 .area-server { grid-area: server; align-self: stretch; }
 .area-history { grid-area: history; }
@@ -117,9 +118,24 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
 .ev.now .ev-body { outline: 1px solid var(--line-strong); }
 .empty { color: var(--muted); padding: 8px 0; }
 
-/* Leaf */
-.leaf-main { display: flex; align-items: center; gap: 20px; }
-.leaf-facts { display: flex; flex-direction: column; gap: 6px; }
+/* Charging */
+.charge-main { display: flex; align-items: center; gap: 20px; }
+.charge-facts { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.charge-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.charge-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.charge-form .wide { grid-column: 1 / -1; }
+.charge-form input, .charge-form select {
+  min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-strong);
+  background: var(--raised); color: var(--text); font: inherit; font-size: 15px; color-scheme: dark; width: 100%;
+}
+.charge-form input:focus, .charge-form select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+.field-unit { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 15px; }
+.charge-submit { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.charge-submit .small { margin-right: auto; }
+.charge-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+.btn.primary:hover { background: #6AA0FF; }
+.stop-now { color: var(--amber); font-weight: 600; }
 .big-num { font-family: var(--mono); font-size: 22px; font-weight: 700; }
 .charging { display: flex; align-items: center; gap: 6px; color: var(--green); font-weight: 600; }
 .foot { border-top: 1px solid var(--line); padding-top: 10px; }
@@ -150,7 +166,7 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
 @media (max-width: 1180px) and (min-width: 761px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "mail leaf" "agenda agenda" "playing playing" "server server" "history history";
+    grid-template-areas: "mail charge" "agenda agenda" "playing playing" "server server" "history history";
   }
 }
 
@@ -164,7 +180,7 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
   .date { font-size: 12px; }
   .grid {
     grid-template-columns: minmax(0, 1fr); gap: 14px;
-    grid-template-areas: "mail" "agenda" "leaf" "playing" "server" "history";
+    grid-template-areas: "mail" "agenda" "charge" "playing" "server" "history";
   }
   .card { padding: 14px; gap: 10px; }
   .desktop-only { display: none; }
@@ -181,7 +197,8 @@ main { flex: 999 1 560px; min-width: 0; padding: 32px 36px 40px; display: flex; 
   .ev-body::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ev-color, var(--blue)); flex: none; }
   .ev-body .small { display: none; }
   .ev.later, .day-label.later { display: none; }
-  .leaf-ring { width: 72px; height: 72px; }
+  .charge-ring { width: 72px; height: 72px; }
+  .charge-form { grid-template-columns: minmax(0, 1fr); }
   .stream { padding: 0; background: none; gap: 12px; }
   .poster { width: 36px; height: 52px; }
   .stream-meta { display: none; }

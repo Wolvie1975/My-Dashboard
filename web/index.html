@@ -25,7 +25,7 @@
       <a href="#top" class="active">Overview</a>
       <a href="#mail">Mail</a>
       <a href="#agenda">Calendar</a>
-      <a href="#leaf">Leaf</a>
+      <a href="#charge">Charging</a>
       <a href="#plex">Plex <span class="nav-count" id="nav-plex"></span></a>
     </div>
     <div class="host-card">
@@ -61,12 +61,47 @@
         <div id="agenda-list"></div>
       </section>
 
-      <section id="leaf" class="card area-leaf" aria-labelledby="leaf-h">
+      <section id="charge" class="card area-charge" aria-labelledby="charge-h">
         <div class="card-head">
-          <h2 id="leaf-h">2020 Leaf</h2><span class="badge-slot" id="leaf-badge"></span>
-          <button type="button" class="btn push" id="leaf-refresh">Refresh now</button>
+          <h2 id="charge-h">Leaf · Charge to 85%</h2>
+          <button type="button" class="btn push" id="charge-refresh" hidden>Refresh</button>
         </div>
-        <div id="leaf-body"></div>
+
+        <form id="charge-form" class="charge-form" novalidate>
+          <label>Battery now
+            <span class="field-unit"><input id="charge-pct" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="57" required>%</span>
+          </label>
+          <label>Plug-in time
+            <input id="charge-at" type="time" required>
+          </label>
+          <label class="wide">Outside temperature
+            <select id="charge-band">
+              <option value="normal">32°F and above · 3.0 min per 1%</option>
+              <option value="cold">15–31°F · 3.5 min per 1%</option>
+              <option value="deep">Below 15°F · 4.5 min per 1%</option>
+            </select>
+          </label>
+          <div class="wide charge-submit">
+            <span class="muted small" id="charge-preview"></span>
+            <button type="submit" class="btn primary">Start</button>
+          </div>
+        </form>
+
+        <div id="charge-session" hidden></div>
+        <div id="charge-actions" class="charge-actions" hidden>
+          <button type="button" class="btn" id="charge-replug-open">Plugged in at a different time</button>
+          <button type="button" class="btn" id="charge-cancel">Cancel</button>
+        </div>
+        <form id="charge-replug" class="charge-form" hidden novalidate>
+          <label>Plugged in at
+            <input id="charge-replug-at" type="time" required>
+          </label>
+          <div class="charge-submit">
+            <button type="button" class="btn" id="charge-replug-close">Never mind</button>
+            <button type="submit" class="btn primary">Move stop time</button>
+          </div>
+        </form>
+        <p class="warn" id="charge-error" role="alert" hidden></p>
       </section>
 
       <section id="plex" class="card area-playing" aria-labelledby="playing-h">
@@ -91,7 +126,7 @@
   <a href="#top" class="active"><span class="tab-bar"></span>Home</a>
   <a href="#mail"><span class="tab-bar"></span>Mail</a>
   <a href="#agenda"><span class="tab-bar"></span>Calendar</a>
-  <a href="#leaf"><span class="tab-bar"></span>Leaf</a>
+  <a href="#charge"><span class="tab-bar"></span>Charge</a>
   <a href="#plex"><span class="tab-bar"></span>Plex</a>
 </nav>
 
