@@ -72,8 +72,12 @@
   function renderMail(mail) {
     var phone = isPhone();
     $('mail-list').innerHTML = mail.accounts.map(function (a) {
-      var href = phone && a.app_url ? a.app_url : a.web_url;
-      return '<a class="mail-row" href="' + esc(href) + '"' + (inDesktopApp ? '' : ' target="_blank" rel="noopener"') + ' aria-label="Open ' + esc(a.name) + ' mail">' +
+      // On an Android phone, open the mail app itself. App links must open
+      // in this tab: Chrome won't hand a new tab over to an app.
+      var appUrl = phone && /Android/i.test(navigator.userAgent) ? a.android_url : null;
+      var href = appUrl || a.web_url;
+      var newTab = !appUrl && !inDesktopApp;
+      return '<a class="mail-row" href="' + esc(href) + '"' + (newTab ? ' target="_blank" rel="noopener"' : '') + ' aria-label="Open ' + esc(a.name) + ' mail">' +
         '<span class="swatch" style="background:' + esc(a.color) + '"></span>' +
         '<span class="mail-name"><b>' + esc(a.name) + '</b><span class="muted small">' + esc(a.detail) + '</span></span>' +
         '<span class="btn" aria-hidden="true">Open</span>' +
@@ -390,10 +394,14 @@
     $('streams').innerHTML = n ? plex.streams.map(function (s) {
       var time = s.elapsed_s != null && s.duration_s ? mins(s.elapsed_s) + ' / ' + mins(s.duration_s) : '';
       var bw = s.bandwidth_kbps ? (s.bandwidth_kbps / 1000).toFixed(1) + ' Mbps' : '';
-      return '<div class="stream">' +
-        '<div class="poster" aria-hidden="true">' + (s.state === 'paused' ? '❚❚' : '') + '</div>' +
+      // With a poster the artwork stands in for the title; if the image
+      // fails to load, the title comes back.
+      var art = s.poster ? '<img src="/api/plex/poster?path=' + encodeURIComponent(s.poster) + '" alt="' + esc(s.title) + '" title="' + esc(s.title) + '" loading="lazy" ' +
+        'onerror="this.closest(\'.stream\').classList.remove(\'has-art\');this.remove()">' : '';
+      return '<div class="stream' + (art ? ' has-art' : '') + '">' +
+        '<div class="poster">' + art + (s.state === 'paused' ? '<span class="paused" aria-label="Paused">❚❚</span>' : '') + '</div>' +
         '<div class="stream-main">' +
-          '<div><span class="stream-title">' + esc(s.title) + '</span> <span class="muted small">' + esc(s.subtitle) + '</span></div>' +
+          '<div><span class="stream-title">' + esc(s.title) + '</span> <span class="stream-sub muted small">' + esc(s.subtitle) + '</span></div>' +
           '<div class="small" style="color:var(--text-2)">' + esc(s.user) + (s.player ? ' · ' + esc(s.player) : '') + (s.decision === 'Transcode' ? ' · transcode' : '') + '</div>' +
           '<div class="bar" role="img" aria-label="' + esc(s.progress_pct) + ' percent watched"><div style="width:' + esc(s.progress_pct) + '%"></div></div>' +
           '<div class="stream-meta"><span>' + esc(time) + '</span><span>' + esc(s.decision) + '</span><span>' + esc(bw) + '</span></div>' +

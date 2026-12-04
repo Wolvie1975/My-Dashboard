@@ -131,6 +131,7 @@ pub fn plex_streams() -> Vec<Stream> {
             elapsed_s: Some(3490),
             duration_s: Some(5640),
             state: "playing".into(),
+            poster: None,
         },
         Stream {
             title: "Night of the Living Dead".into(),
@@ -143,6 +144,7 @@ pub fn plex_streams() -> Vec<Stream> {
             elapsed_s: Some(1042),
             duration_s: Some(5760),
             state: "playing".into(),
+            poster: None,
         },
     ]
 }

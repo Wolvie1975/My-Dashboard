@@ -140,8 +140,8 @@ pub struct MailAccount {
     pub color: String,
     /// Webmail address, opened in a docked panel on desktop.
     pub web_url: String,
-    /// Native app link, used on phones. Falls back to `web_url`.
-    pub app_url: Option<String>,
+    /// Opens the Android app, or `web_url` if it isn't installed.
+    pub android_url: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -207,6 +207,9 @@ pub struct Stream {
     pub elapsed_s: Option<u64>,
     pub duration_s: Option<u64>,
     pub state: String,
+    /// Plex's path to the poster: the show's for an episode, the album's for
+    /// a track. The browser loads it through `/api/plex/poster`.
+    pub poster: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
