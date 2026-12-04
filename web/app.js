@@ -457,7 +457,7 @@
   var retry = 1000;
   function connect() {
     var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    var ws = new WebSocket(proto + '//' + location.host + '/api/ws');
+    var ws = new WebSocket(proto + '//' + location.host + new URL('api/ws', location.href).pathname);
     ws.onopen = function () { retry = 1000; setConn(true, location.protocol === 'https:' ? 'Connected over Tailscale' : 'Connected'); };
     ws.onmessage = function (ev) {
       try { snap = JSON.parse(ev.data); } catch (e) { return; }
@@ -501,7 +501,7 @@
     var pct = parseInt($('charge-pct').value, 10);
     if (isNaN(pct) || pct < 0 || pct > 100) { chargeError('Enter the battery level, from 0 to 100.'); return; }
     if (!/^\d\d:\d\d$/.test($('charge-at').value)) { chargeError('Enter the plug-in time.'); return; }
-    chargeSend('POST', '/api/charge', { start_pct: pct, band: $('charge-band').value, plugged_in_at: $('charge-at').value })
+    chargeSend('POST', 'api/charge', { start_pct: pct, band: $('charge-band').value, plugged_in_at: $('charge-at').value })
       .then(function (ok) { if (ok) { $('charge-pct').value = ''; chargeAtEdited = false; chargeBandEdited = false; } });
   });
   // Recalculate now: fetch the latest state (in case another screen changed
@@ -509,7 +509,7 @@
   $('charge-refresh').addEventListener('click', function () {
     var btn = $('charge-refresh');
     btn.disabled = true;
-    fetch('/api/snapshot')
+    fetch('api/snapshot')
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (fresh) { if (fresh) snap = fresh; })
       .catch(function () { /* offline: redraw from what we have */ })
@@ -523,12 +523,12 @@
   $('charge-replug').addEventListener('submit', function (e) {
     e.preventDefault();
     if (!/^\d\d:\d\d$/.test($('charge-replug-at').value)) { chargeError('Enter the time you plugged in.'); return; }
-    chargeSend('POST', '/api/charge/plugged-in', { plugged_in_at: $('charge-replug-at').value })
+    chargeSend('POST', 'api/charge/plugged-in', { plugged_in_at: $('charge-replug-at').value })
       .then(function (ok) { if (ok) showReplug(false); });
   });
   $('charge-cancel').addEventListener('click', function () {
     var withReminder = snap && snap.charge && snap.charge.reminders;
-    if (confirm('Cancel this charge' + (withReminder ? ' and delete its reminder' : '') + '?')) chargeSend('DELETE', '/api/charge');
+    if (confirm('Cancel this charge' + (withReminder ? ' and delete its reminder' : '') + '?')) chargeSend('DELETE', 'api/charge');
   });
   document.querySelectorAll('.nav-links a, .tabbar a').forEach(function (a) {
     a.addEventListener('click', function () {
@@ -683,6 +683,6 @@
   connect();
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-    navigator.serviceWorker.register('/sw.js').catch(function () {});
+    navigator.serviceWorker.register('sw.js').catch(function () {});
   }
 })();

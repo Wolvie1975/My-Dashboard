@@ -45,12 +45,12 @@ cargo run -p dash-server          # http://127.0.0.1:8080, all sample data
 cargo test -p dash-core           # parser tests
 ```
 
-To see real data, copy `dashboard.env.example` to `dashboard.env` and fill in
-what you have. To edit the UI without rebuilding, set `DASH_WEB_DIR=web`
+To see real data, create `dashboard.env` with the settings listed in
+`docs/BUILD.md` (section 5). To edit the UI without rebuilding, set `DASH_WEB_DIR=web`
 and refresh the browser.
 
 For charging reminders, set up a Google client as described in
-`dashboard.env.example`, then sign in once:
+`docs/BUILD.md` (section 5), then sign in once:
 
 ```powershell
 cargo run -p dash-server -- google-login    # saves google-token.json
@@ -62,11 +62,11 @@ The desktop window (needs WebView2, which comes with Windows 10 and 11):
 cargo install tauri-cli --version "^2"
 cd desktop
 cargo run                          # opens the dashboard from 127.0.0.1:8080
-$env:DASHBOARD_URL="https://<fedora-name>.<tailnet>.ts.net"; cargo run   # use the Fedora host
+$env:DASHBOARD_URL="https://616home.tailbf31bc.ts.net/dashboard/"; cargo run   # use the Fedora host
 cargo tauri build                  # .msi installer
 ```
 
-Or save `{"host": "https://<fedora-name>.<tailnet>.ts.net"}` as `settings.json`
+Or save `{"host": "https://616home.tailbf31bc.ts.net/dashboard/"}` as `settings.json`
 in `%APPDATA%\dev.personal.dashboard\`, or build the address in with
 `DASHBOARD_HOST`. Installers for Windows, Fedora and Ubuntu:
 `docs/desktop-builds.md`.
@@ -85,7 +85,7 @@ cargo build --release -p dash-server
 # then follow the steps at the top of deploy/dashboard.service
 ```
 
-On your phone, install Tailscale, open `https://<fedora-name>.<tailnet>.ts.net`,
+On your phone, install Tailscale, open `https://616home.tailbf31bc.ts.net/dashboard/`,
 and use "Add to Home Screen".
 
 ## Security notes

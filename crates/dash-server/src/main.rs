@@ -1,10 +1,10 @@
 //! The dashboard host. Run it on the Fedora machine (or on Windows while
 //! developing) and open http://127.0.0.1:8080. Expose it to your tailnet with
-//! `tailscale serve --bg 8080`.
+//! `tailscale serve --bg --set-path /dashboard http://127.0.0.1:8090` (see docs/fedora-setup.md).
 
 //!
 //! `dashboard google-login` signs in to Google once for the charging
-//! reminders (see dashboard.env.example).
+//! reminders (see docs/BUILD.md, section 5).
 
 mod charge;
 mod config;

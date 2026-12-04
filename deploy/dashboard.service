@@ -1,10 +1,12 @@
 # systemd user service for the Fedora host.
 #   mkdir -p ~/.config/systemd/user ~/dashboard
-#   cp target/release/dashboard ~/dashboard/ && cp dashboard.env ~/dashboard/
+#   cp target/release/dashboard ~/dashboard/ && cp dashboard.env ~/dashboard/   # DASH_BIND=127.0.0.1:8090
 #   cp deploy/dashboard.service ~/.config/systemd/user/
 #   systemctl --user daemon-reload && systemctl --user enable --now dashboard
 #   loginctl enable-linger "$USER"      # keep running when you're logged out
-#   sudo tailscale serve --bg 8080      # https://<machine>.<tailnet>.ts.net
+#   sudo tailscale serve --bg --set-path /dashboard http://127.0.0.1:8090
+#                                       # https://616home.tailbf31bc.ts.net/dashboard/
+# Full steps: docs/fedora-setup.md
 [Unit]
 Description=Personal dashboard
 After=network-online.target
