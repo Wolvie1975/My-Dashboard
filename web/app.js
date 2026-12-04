@@ -396,7 +396,7 @@
       var bw = s.bandwidth_kbps ? (s.bandwidth_kbps / 1000).toFixed(1) + ' Mbps' : '';
       // With a poster the artwork stands in for the title; if the image
       // fails to load, the title comes back.
-      var art = s.poster ? '<img src="/api/plex/poster?path=' + encodeURIComponent(s.poster) + '" alt="' + esc(s.title) + '" title="' + esc(s.title) + '" loading="lazy" ' +
+      var art = s.poster ? '<img src="api/plex/poster?path=' + encodeURIComponent(s.poster) + '" alt="' + esc(s.title) + '" title="' + esc(s.title) + '" loading="lazy" ' +
         'onerror="this.closest(\'.stream\').classList.remove(\'has-art\');this.remove()">' : '';
       return '<div class="stream' + (art ? ' has-art' : '') + '">' +
         '<div class="poster">' + art + (s.state === 'paused' ? '<span class="paused" aria-label="Paused">❚❚</span>' : '') + '</div>' +
