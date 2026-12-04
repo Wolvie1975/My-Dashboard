@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -21,6 +21,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/ws", get(ws))
         .route("/api/charge", post(charge_start).delete(charge_cancel))
         .route("/api/charge/plugged-in", post(charge_replug))
+        .route("/api/plex/poster", get(plex_poster))
         .route("/healthz", get(|| async { "ok" }))
         .route("/{file}", get(asset))
         .layer(middleware::from_fn_with_state(
@@ -87,6 +88,43 @@ async fn charge_replug(
 async fn charge_cancel(State(state): State<Arc<AppState>>) -> StatusCode {
     charge::cancel(&state).await;
     StatusCode::NO_CONTENT
+}
+
+#[derive(serde::Deserialize)]
+struct PosterQuery {
+    path: String,
+}
+
+/// A poster for the Now playing card. The browser never sees the Plex token:
+/// this fetches the artwork from Plex and passes the image on.
+async fn plex_poster(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<PosterQuery>,
+) -> Response {
+    let Some((url, token)) = state.cfg.plex() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !dash_core::sources::plex::is_poster_path(&q.path) {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    match dash_core::sources::plex::fetch_poster(&state.http, url, token, &q.path).await {
+        Ok((mime, bytes)) => {
+            let mut headers = HeaderMap::new();
+            if let Ok(v) = mime.parse() {
+                headers.insert(header::CONTENT_TYPE, v);
+            }
+            // The path changes when the artwork does, so it can be cached.
+            headers.insert(
+                header::CACHE_CONTROL,
+                "private, max-age=86400".parse().unwrap(),
+            );
+            (headers, bytes).into_response()
+        }
+        Err(e) => {
+            tracing::warn!("plex poster: {e:#}");
+            StatusCode::BAD_GATEWAY.into_response()
+        }
+    }
 }
 
 async fn ws(State(state): State<Arc<AppState>>, upgrade: WebSocketUpgrade) -> Response {

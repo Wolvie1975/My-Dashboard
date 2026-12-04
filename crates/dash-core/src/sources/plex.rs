@@ -151,6 +151,63 @@ fn titles(m: &Value) -> (String, String) {
     }
 }
 
+/// The poster path for an item: the show's poster for an episode and the
+/// album cover for a track, since those are what people recognise.
+fn poster(m: &Value) -> Option<String> {
+    let keys: &[&str] = match as_str(&m["type"]).unwrap_or("") {
+        "episode" => &["grandparentThumb", "parentThumb", "thumb"],
+        "track" => &["parentThumb", "thumb", "grandparentThumb"],
+        _ => &["thumb"],
+    };
+    keys.iter()
+        .find_map(|k| as_str(&m[*k]))
+        .filter(|p| is_poster_path(p))
+        .map(String::from)
+}
+
+/// Only Plex's own artwork paths may be fetched through the poster proxy.
+pub fn is_poster_path(p: &str) -> bool {
+    p.starts_with("/library/metadata/")
+        && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'/')
+}
+
+/// Ask Plex for a poster scaled down to card size.
+pub async fn fetch_poster(
+    client: &reqwest::Client,
+    base: &str,
+    token: &str,
+    path: &str,
+) -> Result<(String, Vec<u8>)> {
+    if !is_poster_path(path) {
+        return Err(anyhow!("not a Plex artwork path"));
+    }
+    let base = base.trim_end_matches('/');
+    let resp = client
+        .get(format!("{base}/photo/:/transcode"))
+        .query(&[
+            ("width", "240"),
+            ("height", "360"),
+            ("minSize", "1"),
+            ("upscale", "1"),
+            ("url", path),
+        ])
+        .header("X-Plex-Token", token)
+        .send()
+        .await?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(anyhow!("HTTP {status}"));
+    }
+    let mime = resp
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .filter(|m| m.starts_with("image/"))
+        .unwrap_or("image/jpeg")
+        .to_string();
+    Ok((mime, resp.bytes().await?.to_vec()))
+}
+
 /// Turn Plex's `/status/sessions` into streams.
 pub fn parse_sessions(v: &Value) -> Vec<Stream> {
     let items = v["MediaContainer"]["Metadata"]
@@ -193,6 +250,7 @@ pub fn parse_sessions(v: &Value) -> Vec<Stream> {
                 state: as_str(&m["Player"]["state"])
                     .unwrap_or("playing")
                     .to_string(),
+                poster: poster(m),
             }
         })
         .collect()
@@ -246,10 +304,12 @@ mod tests {
     fn parses_sessions() {
         let v = json!({"MediaContainer": {"size": 3, "Metadata": [
             {"type": "movie", "title": "Nosferatu", "year": 1922, "viewOffset": 3490000, "duration": 5640000,
+             "thumb": "/library/metadata/101/thumb/1700000000",
              "User": {"title": "Jason"}, "Player": {"title": "Living Room TV", "state": "playing"},
              "Session": {"bandwidth": 8200}},
             {"type": "episode", "grandparentTitle": "The Twilight Zone", "title": "Time Enough at Last",
              "parentIndex": 1, "index": "8", "viewOffset": 300000, "duration": 1500000,
+             "thumb": "/library/metadata/202/thumb/1", "grandparentThumb": "/library/metadata/200/thumb/2",
              "User": {"title": "guest"}, "Player": {"product": "Plex for iOS", "state": "paused"},
              "TranscodeSession": {"videoDecision": "transcode", "audioDecision": "copy"}},
             {"type": "track", "title": "So What", "grandparentTitle": "Miles Davis",
@@ -275,6 +335,18 @@ mod tests {
         assert_eq!(s[2].subtitle, "Miles Davis");
         assert_eq!(s[2].decision, "Direct stream");
         assert_eq!(s[2].progress_pct, 0);
+        assert_eq!(s[0].poster.as_deref(), Some("/library/metadata/101/thumb/1700000000"));
+        assert_eq!(s[1].poster.as_deref(), Some("/library/metadata/200/thumb/2"));
+        assert_eq!(s[2].poster, None);
+    }
+
+    #[test]
+    fn poster_paths_are_checked() {
+        assert!(is_poster_path("/library/metadata/5/thumb/17"));
+        assert!(!is_poster_path("/library/metadata/5/../../accounts"));
+        assert!(!is_poster_path("/accounts"));
+        assert!(!is_poster_path("http://evil/library/metadata/1"));
+        assert!(!is_poster_path("/library/metadata/1?X-Plex-Token=x"));
     }
 
     #[test]
